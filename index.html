@@ -180,6 +180,10 @@
   /* on the table the player rows are the players' places: no box, name plate lit when it's their turn */
   .tbl-surface .pl { background: transparent; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
   .tbl-surface .pl.turn { background: rgba(20,10,4,.35); box-shadow: inset 0 0 0 1px rgba(240,179,84,.55), 0 0 12px rgba(240,179,84,.18); }
+  /* the winning move stays on the board a few seconds; the winner's place glows (Catan lessons 2026-11-25) */
+  .pl.won, .tbl-surface .pl.won { background: rgba(20,10,4,.35); box-shadow: inset 0 0 0 2px #f5d76e, 0 0 16px rgba(245,215,110,.7); animation: wonPulse 1.1s ease-in-out infinite; }
+  @keyframes wonPulse { 50% { box-shadow: inset 0 0 0 2px #f5d76e, 0 0 24px rgba(245,215,110,.95); } }
+  @media (prefers-reduced-motion: reduce) { .pl.won, .tbl-surface .pl.won { animation: none; } }
   .tbl-surface .pl .sub { color: #cbbfa8; }
   /* the helpers float over the table like smoked glass, so the wood shows through */
   .tbl-surface .coach, .tbl-surface .offerbar, .tbl-surface #g-side .panel.pv { background: rgba(18,12,8,.58); border-color: rgba(255,230,190,.16); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
@@ -409,7 +413,7 @@
 <script src="js/coach.js?v=13"></script>
 <script src="js/profile-ck.js?v=1"></script>
 <script src="js/coach-ck.js?v=2"></script>
-<script src="js/pwa.js?v=14" data-version="14"></script>
-<script src="js/app.js?v=13"></script>
+<script src="js/pwa.js?v=14" data-version="15"></script>
+<script src="js/app.js?v=14"></script>
 </body>
 </html>

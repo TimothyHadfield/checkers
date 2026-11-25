@@ -74,6 +74,7 @@ New rule sets (2026-10-28, 24 games, Hard vs Medium only, `tools/measured-italia
 - Online computer seats think on the host's browser, capped at Hard.
 - The laptop side panel shows the best line from your last move (not the current one, which would give away the answer).
 - Undo is off after a resignation or an agreed draw (other finished games can still be taken back vs the computer).
+- 2026-11-25 (Catan-lessons pass, app.js v14): a win seen live stays on the normal board for 5 s (2.5 s on Fast) with the last move marked and the winner's player row glowing gold (`.pl.won`, app.js `maybeFinale`/`finaleOn`), then the end card. Not for resignations or draws. Already fine: no page scroll at 393×659 / 1280×720, colour choice is the player's (First/Second/Random), both rows show the same counts.
 
 ## Fresh-agent QA (2026-10-20, live site) — fixed
 Back left the site from the online screen/sheets; setup hid Start under the tab bar on 375×553 and 320 wide; pasted room code with a space failed; Undo revived a resigned game. All fixed and re-measured (scratchpad fixes.mjs).

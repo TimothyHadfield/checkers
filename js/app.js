@@ -543,7 +543,8 @@
     const lostOther = startCount(st.variant) - other.men - other.kings;
     const toMove = !st.result && (st.offer >= 0 ? 1 - st.offer : st.turn) === side;
     const caps = pileHTML(st.variant, 1 - side, lostOther, 'cap' + side);
-    return '<div class="pl' + (toMove ? ' turn' : '') + (c.away[side] ? ' away' : '') + '" data-side="' + side + '">' + disc(st.variant, side) +
+    const won = st.result && st.result.winner === side && finaleOn(c);
+    return '<div class="pl' + (toMove ? ' turn' : '') + (won ? ' won' : '') + (c.away[side] ? ' away' : '') + '" data-side="' + side + '">' + disc(st.variant, side) +
       '<span class="nm">' + esc(c.names[side]) + '</span><span class="sub">' + (m.men + m.kings) + ' left' + (m.kings ? ' · ' + m.kings + ' king' + (m.kings > 1 ? 's' : '') : '') + (c.away[side] ? ' · away' : '') + '</span>' +
       '<span class="cap pile">' + caps + (lostOther ? '<b>' + lostOther + '</b>' : '') + '</span></div>';
   }
@@ -596,9 +597,21 @@
     return h + '</tbody></table>';
   }
 
+  // The ending is a moment, not a cut: a win seen live stays on the normal board (last move marked, winner's
+  // place glowing) for 5 s (2.5 s on Fast) before the end card (Catan lessons, Tim 2026-11-25).
+  function finaleOn(c) { return !!(ui.finale && ui.finale.k === gameKey(c) && Date.now() < ui.finale.until); }
+  function maybeFinale(c) {
+    const st = c.st, k = gameKey(c), r = st.result;
+    if (!r || r.winner == null || r.reason === 'resign' || ui.ended[k] !== false || (ui.finale && ui.finale.k === k)) return;
+    const ms = FX.settings.animSpeed === 'fast' ? 2500 : 5000;
+    ui.finale = { k, until: Date.now() + ms };
+    setTimeout(() => { if (ui.finale && ui.finale.k === k) { ui.finale = null; renderPlay(); } }, ms + 20);
+  }
   function renderGame(c) {
     const st = c.st, bot = bottomSide(c), flip = bot === 1, wide = isWide();
     const coachOn = store.settings.coach;
+    maybeFinale(c);
+    const ending = !!st.result && finaleOn(c);
     const a = c.anal[st.ply];
     const top = playerRow(c, 1 - bot), bottom = playerRow(c, bot);
     const fill = evalFill(a && a.e, bot);
@@ -608,7 +621,7 @@
     const land = isLand();
     const size = wide ? fitBoard(vPlay, 72 + 12, 340 + 18 + 26) : land ? landBoard(vPlay, 290) :fitBoard(vPlay, 36 * 2 + 8 + 36 + 44 + 6 * 5 + (st.offer >= 0 ? 0 : 0), 0);
     const boardInner = boardFor(c, flip);
-    const end = st.result ? '<div class="endcard"><div class="panel"><h2>' + esc(resultText(c).split(' · ')[0]) + '</h2><span class="muted">' + esc(R.REASONS[st.result.reason] || '') + '</span>' + endNote(c) +
+    const end = st.result && !ending ? '<div class="endcard"><div class="panel"><h2>' + esc(resultText(c).split(' · ')[0]) + '</h2><span class="muted">' + esc(R.REASONS[st.result.reason] || '') + '</span>' + endNote(c) +
       '<div class="row"><button class="btn" data-act="review">Review</button><button class="btn primary" data-act="new">New game</button></div></div></div>' : '';
     const offerMine = st.offer >= 0 && !st.result && (c.mode === 'two' || (c.mode === 'online' && net.snap.myTurn));
     const offer = offerMine ? '<div class="offerbar"><span class="grow">' + esc(sideName(st.variant, st.offer)) + ' offers a draw</span><button class="btn small" data-act="decline">Decline</button><button class="btn small primary" data-act="accept">Accept</button></div>' : '';
