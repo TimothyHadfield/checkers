@@ -23,6 +23,7 @@ learn from a coach, review, puzzles and a position editor. Waiting for Tim's loo
 | Tests: 48 node tests (`node --test "tests/*.test.*"`) | Done |
 | Home-screen app + offline vs computer (shared `_pwa` kit 1.2.0, byte-identical) | Done; `tools/pwa-check.mjs` 18/18 |
 | Wave 3 (2026-10-28): Pool, Italian, Spanish + American "Kings fly" house rule behind a "More rules" tile; Italian/Spanish boards mirrored; 103 puzzles for them; Videos section (5 YouTube links) in the rules sheet; My stats / Daily kept on short phones (moved into the Rules row) | Done; 65/65 node tests (17 new, 13 failed on the old build), pwa-check 18/18 |
+| Fit pass 2026-11-27 (Tim: "make sure the user can actually see the full screen and everything") | Done. Measured crowded American + International midgames at 393×659, 320×568, 659×393, 1280×800, 1440×900: only phone sideways was short (board 297 px, 10×10 squares 29.7). Now 315 px (31.5 / 39.4 px squares). `tests/fit-ui.mjs` (`node tests/fit-ui.mjs http://127.0.0.1:PORT/`) 135/135; failed 1 on the old build |
 | Improvement pass (2026-10-27): My stats (`_profile` 1.1.0: local Elo, awards, streak, Daily), `_coach` (guided first game, full rules sheet for all 5 rule sets), Daily game, 3-move ballot switch, share a finished game as a link | Done; WebKit flow script 25/25 (scratchpad `improve/checkers/flows.mjs`) |
 
 ### Measured strength (American, 48 games per match, random 4-move openings, colours swapped, draw = ½; 2026-10-27)
@@ -75,6 +76,8 @@ New rule sets (2026-10-28, 24 games, Hard vs Medium only, `tools/measured-italia
 - The laptop side panel shows the best line from your last move (not the current one, which would give away the answer).
 - Undo is off after a resignation or an agreed draw (other finished games can still be taken back vs the computer).
 - 2026-11-25 (Catan-lessons pass, app.js v14): a win seen live stays on the normal board for 5 s (2.5 s on Fast) with the last move marked and the winner's player row glowing gold (`.pl.won`, app.js `maybeFinale`/`finaleOn`), then the end card. Not for resignations or draws. Already fine: no page scroll at 393×659 / 1280×720, colour choice is the player's (First/Second/Random), both rows show the same counts.
+
+- 2026-11-27 fit pass (app.js v15, pwa data-version 16): phone sideways only (media query = `isLand()`), the tab bar is 46 px (`--tabbar`) and `.view` padding 6/6; `landBoard` reads the view's real padding. Upright phone and laptop already used 97–99% of the space, left alone. 10×10 squares on iPhone SE stay 27 px (320 px wide / 10 is the physical limit).
 
 ## Fresh-agent QA (2026-10-20, live site) — fixed
 Back left the site from the online screen/sheets; setup hid Start under the tab bar on 375×553 and 320 wide; pasted room code with a space failed; Undo revived a resigned game. All fixed and re-measured (scratchpad fixes.mjs).
@@ -135,6 +138,7 @@ Play tab was already fine (phone width-limited 343 px; laptop 602/702 px). `layo
 - On Tim's real iPhone (only Safari's engine at iPhone size, headless). Sounds never heard by a person (headless WebKit on Windows has no Web Audio; Chromium counted 7 real plays).
 - Sounds/effects in a browser: only the play tab vs computer (error, double jump, crown, win) was driven; puzzles, analyze, online turn chime and draw sound are covered by node tests / code reading only.
 - Edge pass: two real phones online (host leaves, AFK, slow network), a long emoji name online, page left in the background 10 min; the two-tab fix only in one browser profile.
+- Fit pass 2026-11-27: headless only (WebKit phones, Chromium laptops); the 46 px sideways tab bar not seen on a real iPhone (safe-area inset adds to it there).
 - FMJD 2024 extra 5-move rule (lone king on the long diagonal) not implemented.
 - Russian/Brazilian perft has no published table to compare with (engine and rules generator agree).
 - Strength numbers for the other rule sets (only American measured).

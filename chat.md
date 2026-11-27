@@ -55,3 +55,9 @@
 - **Open:** Tim's look; landscape Start still below the fold (scrolls inside, as before); full ladder for the new rule sets.
 
 ## 2026-10-28 — wave 3 kit sweep (builder A2): `_coach` 1.2.0 + `_pwa` 1.4.0 copied, offer `place:'auto'` avoiding Start; 65/65 tests, pwa-check 18/18, offer/settings rect checks pass at 393/320/659×393.
+
+## 2026-11-27 — fit pass (builder for the portfolio manager)
+- **Asked:** Tim: "spacing, sizing, and making sure the user can actually see the full screen and everything ... go through every game". Brief: board as big as the screen allows, squares ≥ 36 px, status readable.
+- **Built:** phone sideways only: 46 px tab bar + 6 px view padding, `landBoard` uses the real padding (board 297 → 315 px). New `tests/fit-ui.mjs` (crowded American + International midgames, early game, 5 sizes).
+- **Verified:** fit-ui failed 1 (10×10 squares 29.7 px sideways) on the old build, 135/135 after; 65/65 node tests; pwa-check 18/18 WebKit; other tabs sideways no overflow. Shots: scratchpad `checkers-fit/before`, `after`.
+- **Open:** 10×10 on iPhone SE stays 27 px squares (width limit); real iPhone not seen.
