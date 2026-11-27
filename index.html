@@ -42,6 +42,13 @@
   nav.tabs button svg { width: 22px; height: 22px; }
   nav.tabs button.on { color: var(--accent); }
   nav.tabs .brand { display: none; }
+  /* phone held sideways (same test as isLand() in app.js): height is what limits the board, so the tab bar
+     and the view's padding give some back (fit pass 2026-11-27) */
+  @media (max-width: 899px) and (max-height: 499px) and (orientation: landscape) {
+    :root { --tabbar: 46px; }
+    nav.tabs button { gap: 2px; }
+    .view { padding-top: 6px; padding-bottom: 6px; }
+  }
   @media (min-width: 900px) {
     nav.tabs { order: 0; height: 52px; padding: 0 16px; border-top: 0; border-bottom: 1px solid var(--line); justify-content: flex-start; gap: 6px; }
     nav.tabs .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 17px; margin-right: 22px; color: var(--text); text-decoration: none; }
@@ -413,7 +420,7 @@
 <script src="js/coach.js?v=13"></script>
 <script src="js/profile-ck.js?v=1"></script>
 <script src="js/coach-ck.js?v=2"></script>
-<script src="js/pwa.js?v=14" data-version="15"></script>
-<script src="js/app.js?v=14"></script>
+<script src="js/pwa.js?v=14" data-version="16"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>

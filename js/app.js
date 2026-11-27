@@ -380,7 +380,10 @@
   const isWide = () => window.innerWidth >= 900;
   // a phone held sideways: the board goes on the left at full height, everything else beside it
   const isLand = () => !isWide() && window.innerHeight < 500 && window.innerWidth > window.innerHeight;
-  function landBoard(view, sideMin) { return Math.max(160, Math.min(view.clientHeight - 20, view.clientWidth - 24 - sideMin)); }
+  function landBoard(view, sideMin) {
+    const cs = getComputedStyle(view), padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    return Math.max(160, Math.floor(Math.min(view.clientHeight - padV - 2, view.clientWidth - 24 - sideMin)));
+  }
 
   // board size that fits the space left in a view (no page scroll)
   function fitBoard(view, reservedH, reservedW) {
