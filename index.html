@@ -275,14 +275,14 @@
     .vgrid .mini, .hero p { display: none; }
     .vgrid button { min-height: 44px; padding: 3px 8px; }
     .hero img { width: 34px; height: 34px; }
-    .setup .panel { padding: 11px 12px; gap: 7px; }
+    .setup .panel { padding: 10px 12px; gap: 6px; }
     .setup { gap: 8px; }
     .hero img { width: 30px; height: 30px; }
-    .hero h1 { font-size: 21px; }
+    .hero h1 { font-size: 21px; line-height: 1.1; }
   }
   /* short or narrow phones (iPhone SE / mini): the setup scrolls inside its own area, never under the tab bar */
   .setup { overflow-y: auto; overscroll-behavior: contain; }
-  @media (max-width: 899px) and (max-height: 620px) { .setup .hero, .setup .vblurb { display: none; } }
+  @media (max-width: 899px) and (max-height: 620px) { .setup .hero, .setup .vblurb { display: none; } .setup { gap: 5px; } .setup .panel { padding: 8px 12px; gap: 4px; } }
   /* short phones: My stats / Daily move up into the Rules row instead of disappearing with the title */
   .shortonly { display: none; }
   @media (max-width: 899px) and (max-height: 620px) { .shortonly { display: flex; gap: 6px; } .shortonly .btn.small { min-height: 32px; padding: 0 8px; font-size: 12.5px; gap: 5px; } .shortonly .pf-open svg { width: 20px; height: 20px; } }
@@ -420,7 +420,7 @@
 <script src="js/coach.js?v=13"></script>
 <script src="js/profile-ck.js?v=1"></script>
 <script src="js/coach-ck.js?v=2"></script>
-<script src="js/pwa.js?v=14" data-version="16"></script>
+<script src="js/pwa.js?v=14" data-version="17"></script>
 <script src="js/app.js?v=15"></script>
 </body>
 </html>

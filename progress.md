@@ -78,6 +78,7 @@ New rule sets (2026-10-28, 24 games, Hard vs Medium only, `tools/measured-italia
 - 2026-11-25 (Catan-lessons pass, app.js v14): a win seen live stays on the normal board for 5 s (2.5 s on Fast) with the last move marked and the winner's player row glowing gold (`.pl.won`, app.js `maybeFinale`/`finaleOn`), then the end card. Not for resignations or draws. Already fine: no page scroll at 393×659 / 1280×720, colour choice is the player's (First/Second/Random), both rows show the same counts.
 
 - 2026-11-27 fit pass (app.js v15, pwa data-version 16): phone sideways only (media query = `isLand()`), the tab bar is 46 px (`--tabbar`) and `.view` padding 6/6; `landBoard` reads the view's real padding. Upright phone and laptop already used 97–99% of the space, left alone. 10×10 squares on iPhone SE stay 27 px (320 px wide / 10 is the physical limit).
+- 2026-12-01: setup panel edge sat 7 px under the tab bar at 393×659 and 18 px at 375×553 (measured); tighter gaps on phones, data-version 17.
 
 ## Fresh-agent QA (2026-10-20, live site) — fixed
 Back left the site from the online screen/sheets; setup hid Start under the tab bar on 375×553 and 320 wide; pasted room code with a space failed; Undo revived a resigned game. All fixed and re-measured (scratchpad fixes.mjs).
