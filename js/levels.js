@@ -32,6 +32,8 @@
   }
   // copied from tools/measured-american.json (Medium = 2500 nodes + noise 15, Hard/Expert vary their first
   // 8 plies; run 2026-10-27, 48 games per pair). score = the LOWER level's score.
-  const MEASURED = {"variant":"american","gamesPerPair":48,"date":"2026-10-28","pairs":{"1v2":{"score":0.104,"w":1,"d":8,"l":39},"2v3":{"score":0.281,"w":4,"d":19,"l":25},"3v4":{"score":0.24,"w":5,"d":13,"l":30},"4v5":{"score":0.438,"w":10,"d":22,"l":16},"3v5":{"score":0.156,"w":2,"d":11,"l":35},"1v5":{"score":0,"w":0,"d":0,"l":48}}};
+  // 4v5 re-measured 2026-12-02 with the new Expert (48 games: Expert 34-12-2); 3v5 and 1v5 are still the old
+  // Expert's results (the new one is stronger, so they are lower bounds for it).
+  const MEASURED = {"variant":"american","gamesPerPair":48,"date":"2026-12-02","pairs":{"1v2":{"score":0.104,"w":1,"d":8,"l":39},"2v3":{"score":0.281,"w":4,"d":19,"l":25},"3v4":{"score":0.24,"w":5,"d":13,"l":30},"4v5":{"score":0.167,"w":2,"d":12,"l":34},"3v5":{"score":0.156,"w":2,"d":11,"l":35},"1v5":{"score":0,"w":0,"d":0,"l":48}}};
   return { LEVELS, byId, optsFor, MEASURED, VARY_PLIES, STRONG_RULES };
 });

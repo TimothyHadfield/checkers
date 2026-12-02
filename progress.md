@@ -1,7 +1,7 @@
 # Checkers Lab — progress
 
 ## START HERE
-Read this file, then `CLAUDE.md`, then `docs/rules-check.md`. Last updated: 2026-10-28 (wave 3: Pool, Italian, Spanish, Kings fly, videos, short-phone row).
+Read this file, then `CLAUDE.md`, then `docs/rules-check.md`. Last updated: 2026-12-01 (stronger Expert; computer strength notes in `docs/ai-strength.md`).
 Live: https://timothyhadfield.github.io/checkers/ · Repo: https://github.com/TimothyHadfield/checkers
 
 ## Goal right now
@@ -24,6 +24,7 @@ learn from a coach, review, puzzles and a position editor. Waiting for Tim's loo
 | Home-screen app + offline vs computer (shared `_pwa` kit 1.2.0, byte-identical) | Done; `tools/pwa-check.mjs` 18/18 |
 | Wave 3 (2026-10-28): Pool, Italian, Spanish + American "Kings fly" house rule behind a "More rules" tile; Italian/Spanish boards mirrored; 103 puzzles for them; Videos section (5 YouTube links) in the rules sheet; My stats / Daily kept on short phones (moved into the Rules row) | Done; 65/65 node tests (17 new, 13 failed on the old build), pwa-check 18/18 |
 | Fit pass 2026-11-27 (Tim: "make sure the user can actually see the full screen and everything") | Done. Measured crowded American + International midgames at 393×659, 320×568, 659×393, 1280×800, 1440×900: only phone sideways was short (board 297 px, 10×10 squares 29.7). Now 315 px (31.5 / 39.4 px squares). `tests/fit-ui.mjs` (`node tests/fit-ui.mjs http://127.0.0.1:PORT/`) 135/135; failed 1 on the old build |
+| **Stronger Expert (2026-12-01)**, American + Casual | Done. New Expert vs the frozen old Expert (`tests/baseline-ai.js`), full budgets: **73.7%** over 38 games (22-12-4, 95% interval 63.4–83.9%); at budgets ×0.25: 77.4% over 62 games (70.5–84.4%); old-vs-old fairness check 56.7% (43.6–69.7%, even). Same CPU time per move as before (400,000 nodes of the strong search ≈ old 450,000, ~1.5 s CPU on this busy laptop). Method: second search (`opts.strong`) + evaluation tuned on 121k self-play positions (Texel). Other rule sets keep the old Expert exactly (no proven gain there, see Traps). Casual search bug fixed for all levels (every move used to score as a forced win) and the 40 Casual puzzles regenerated. |
 | Improvement pass (2026-10-27): My stats (`_profile` 1.1.0: local Elo, awards, streak, Daily), `_coach` (guided first game, full rules sheet for all 5 rule sets), Daily game, 3-move ballot switch, share a finished game as a link | Done; WebKit flow script 25/25 (scratchpad `improve/checkers/flows.mjs`) |
 
 ### Measured strength (American, 48 games per match, random 4-move openings, colours swapped, draw = ½; 2026-10-27)
@@ -32,10 +33,10 @@ learn from a coach, review, puzzles and a position editor. Waiting for Tim's loo
 | Easy vs Beginner | 39-8-1 | 90% |
 | Medium vs Easy | 25-19-4 | 72% |
 | Hard vs Medium | 30-13-5 | 76% (was 56%) |
-| Expert vs Hard | 16-22-10 | 56% |
+| Expert vs Hard | 34-12-2 | **83%** (new Expert, 2026-12-02; was 16-22-10 = 56%) |
 | Expert vs Medium | 35-11-2 | 84% |
 | Expert vs Beginner | 48-0-0 | 100% |
-Budgets: Beginner depth 2 + noise 140, Easy depth 4 + noise 45, Medium 2,500 nodes + noise 15 (all game), Hard 100,000, Expert 450,000. Hard/Expert pick at random among moves within 0.10 men of the best for their first 8 plies (`optsFor` in levels.js), so no two games open the same. Level Elo shown in the app (Beginner anchored at 800): 800 / 1175 / 1325 / 1550 / 1575.
+Budgets: Beginner depth 2 + noise 140, Easy depth 4 + noise 45, Medium 2,500 nodes + noise 15 (all game), Hard 100,000, Expert 450,000. Hard/Expert pick at random among moves within 0.10 men of the best for their first 8 plies (`optsFor` in levels.js), so no two games open the same. Level Elo shown in the app (Beginner anchored at 800): 800 / 1175 / 1325 / 1550 / 1825 (Expert was 1575 before 2026-12-02). Since 2026-12-01 Expert = 400,000 nodes of the strong search (American/Casual); the Expert vs Medium / Beginner rows are still the old Expert's (lower bounds).
 Checkers is very drawish at the top (it is solved as a draw), so strong levels draw each other a lot.
 New rule sets (2026-10-28, 24 games, Hard vs Medium only, `tools/measured-italian.json` / `measured-pool.json`): Italian Hard 17-5-2 = **81%** (±16 at 95%), Pool Hard 16-3-5 = **73%** (±18). Other pairs and Spanish/Kings fly not measured.
 
@@ -66,7 +67,10 @@ New rule sets (2026-10-28, 24 games, Hard vs Medium only, `tools/measured-italia
 - Port 47613 was taken by another project's server on 10-28 (Windows lets two servers bind it): pick another and pass `--directory`.
 - **Kit sweep 2026-10-28:** `_coach` 1.2.0 + `_pwa` 1.4.0 re-copied (pwa build 14); first-visit offer uses `place:'auto', avoid:['[data-start]']` (old `--coach-offer-bottom` override removed); offer clear of tab bar + Start at 393×659/320×568/659×393, Settings no sideways scroll at 320, pwa-check 18/18.
 
+- **Computer strength (2026-12-01):** arena `node tests/arena.mjs --a new --b base --games 20 --seed 11 [--scale 0.25] [--variant v] [--out f.jsonl]`, sum runs with `node tests/arena.mjs --sum a.jsonl b.jsonl`. A full-budget game takes ~4 min per thread on the busy laptop; keep ≤2 arena processes. `tests/baseline-ai.js` is frozen: never edit it. The Expert's strong search lives in engine.js `search2` (only with `opts.strong`; other levels, coach, hints and puzzles use `search` unchanged). Tuned weights: `TUNED` / `TUNED_FOR` in engine.js (American + Casual). `levels.js` `STRONG_RULES` = where Expert uses it; other rule sets use `oldOpts` (450,000 nodes, old search) because 8-game checks at ×0.1 showed no gain (Italian 50%, Kings fly 50%, Brazilian 44%, Russian 31%, Pool 31%). To extend: `node tools/texel-games.js <variant> 300 <seed> 1200 out.jsonl` (2 runs), `node tools/texel-tune.js <variant> w.json out*.jsonl`, add to TUNED/TUNED_FOR and STRONG_RULES, then measure in the arena. Next steps toward perfect: `docs/ai-strength.md` §5.
+
 ## Decisions
+- 2026-12-01: the new Expert brain went into the existing "Expert" level (generic name); no new level. Casual's lower levels now look ahead too (bug fix), so they are stronger in Casual than before; not re-measured.
 - New rule sets sit behind one "More rules" tile so the Play screen keeps its height; "Kings fly" is listed there as a house rule (not a Settings switch) so the computer, Review, share links and online all see it as its own rule set.
 - Draw rules are applied automatically (no referee to claim them).
 - Russian king-only limit 15 moves (official text), not lidraughts' 16; Brazilian follows the CBJD rulebook.
@@ -146,7 +150,9 @@ Play tab was already fine (phone width-limited 343 px; laptop 602/702 px). `layo
 - Home-screen app (2026-10-27): never added to a real iPhone home screen; offline + new-build pickup checked only headless (WebKit/Chromium) against a Pages-like local server and the live worker. The "New version — tap to reload" pill is the kit's plain look; Tim hasn't seen it.
 
 - Improvement pass: guided game, Daily, ballot, share link and My stats checked only headless (WebKit 393×659, 659×393, 320×568, 1440×900). (Fixed 2026-10-28: on short phones My stats / Daily now sit in the Rules row.) On phone landscape (659×393) Start still sits below the fold; the setup scrolls inside its own area, as before.
-- Wave 3: new rule sets never played by a person; Italian/Spanish draw limits partly our choice (docs/rules-check.md); strength ladder measured only for Hard vs Medium on Italian and Pool (small samples); the YouTube videos' content not watched (titles/channels checked via oembed); online rooms with a new rule set not tried on two phones. Shared links never opened from a real message app. Expert vs Hard is only 56% (Expert ahead, but not by 65%).
+- Wave 3: new rule sets never played by a person; Italian/Spanish draw limits partly our choice (docs/rules-check.md); strength ladder measured only for Hard vs Medium on Italian and Pool (small samples); the YouTube videos' content not watched (titles/channels checked via oembed); online rooms with a new rule set not tried on two phones. Shared links never opened from a real message app. (Expert vs Hard was only 56%; 83% since the 2026-12-01 Expert.)
+
+- Stronger Expert (2026-12-01): only American/Casual measured; the full-budget sample is 38 games; Casual's lower levels not re-measured after the search fix; the page test (WebKit 393×659 and 1440×900, 11 moves each vs Expert, no console errors) ran on a saturated laptop, so its wait times (up to 20 s, Medium too) say nothing about phone speed: phone speed is reasoned from CPU time (~1.5 s here, same as the old Expert). Expert's 3v5 and 1v5 rows in the strength table are still from the old Expert (see MEASURED note).
 
 ## Rejected / parked
 - ~~Endgame databases~~ — see `docs/ideas.md`. Elo (now a local rating in My stats) and the 3-move ballot were built in the 2026-10-27 pass at the manager's brief. ~~Clocks~~ — only wanted for online rooms, and `js/online.js` is not ours to change.
