@@ -1,5 +1,5 @@
 /* Web Worker: runs the engine off the main thread. Message: {id, state, opts} -> {id, r} */
-importScripts('rules.js?v=2', 'engine.js?v=2');
+importScripts('rules.js?v=2', 'engine.js?v=3');
 self.onmessage = function (e) {
   const d = e.data || {};
   try {

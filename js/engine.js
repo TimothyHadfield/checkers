@@ -80,7 +80,10 @@
       distTab[a * S + b] = Math.max(Math.abs(g.rc[a][0] - g.rc[b][0]), Math.abs(g.rc[a][1] - g.rc[b][1]));
     clearTT();
   }
-  function clearTT() { ttKey.fill(0); ttDepth.fill(0); ttFlag.fill(0); hist.fill(0); killer.fill(-1); }
+  function clearTT() {
+    ttKey.fill(0); ttDepth.fill(0); ttFlag.fill(0); hist.fill(0); killer.fill(-1);
+    if (t2Key) { t2Key.fill(0); t2Flag.fill(0); t2Depth.fill(0); }
+  }
 
   // ------------------------------------------------------------------ move generation into ply p
   let gp = 0, gBase = 0, gSide = 0, gSg = 1, gPromo = 0;
@@ -409,7 +412,9 @@
     const capturing = mNc[base] > 0;
     if (depth <= 0) {
       if (!capturing) {
-        if (v.mandatory) return evaluate(side);
+        // quiet: score it as it stands. (Until 2026-12-01 Casual fell through here and every line came back
+        // as "at most alpha", so the Casual computer never looked past one move.)
+        return evaluate(side);
       } else if (!v.mandatory) {
         // casual: you may decline a capture, so standing pat is allowed
         const stand = evaluate(side);
@@ -481,6 +486,335 @@
     return best;
   }
 
+  // ================================================================== strong mode (opts.strong, the Expert level)
+  // A second search with its own memory, so the other levels, the coach and the puzzles play exactly as before.
+  // Differences: leaves cost a capture test instead of a full move list; forced replies never use up depth;
+  // late quiet moves are searched less deep (and re-searched if they surprise); quiet positions far above
+  // beta near the leaves are cut; a two-slot transposition table with ageing; a tuned evaluation (evaluate2).
+  let STRONG = false;
+  const XDEF = { capx: 1, thr: 0, lmr: 1, rfp: 0, rfpM: 90, rfpD: 3, ev: 1 };
+  let X = XDEF;
+  const T2_BITS = 20, T2_SIZE = 1 << T2_BITS, T2_MASK = (T2_SIZE - 1) & ~1;
+  let t2Key = null, t2Score = null, t2Depth = null, t2Flag = null, t2Sig = null, t2Age = 1;
+  function initTT2() {
+    if (t2Key) return;
+    t2Key = new Int32Array(T2_SIZE); t2Score = new Int16Array(T2_SIZE); t2Depth = new Int8Array(T2_SIZE);
+    t2Flag = new Uint8Array(T2_SIZE); t2Sig = new Uint16Array(T2_SIZE);
+  }
+  function probe2() {
+    let i = hLo & T2_MASK;
+    if (t2Key[i] === hHi && t2Flag[i]) return i;
+    i |= 1;
+    return t2Key[i] === hHi && t2Flag[i] ? i : -1;
+  }
+  function store2(depth, flag, score, sg, ply) {
+    let i = hLo & T2_MASK;
+    const j = i | 1;
+    if (t2Key[i] === hHi && t2Flag[i]) { /* same position: refresh */ }
+    else if (t2Key[j] === hHi && t2Flag[j]) i = j;
+    else if (t2Flag[i] && (t2Flag[i] >> 2) === t2Age && t2Depth[i] > depth) i = j; // keep the deep one, use the other slot
+    if (score > MATE - 500) score += ply; else if (score < -MATE + 500) score -= ply;
+    t2Key[i] = hHi; t2Score[i] = score; t2Depth[i] = depth > 100 ? 100 : depth < 0 ? 0 : depth;
+    t2Flag[i] = flag | (t2Age << 2); t2Sig[i] = sg;
+  }
+  // does `sd` have any capture on the board as it stands?
+  function anyCap(sd) {
+    const sg = sd === 0 ? 1 : -1, fd = FWD[sd], fly = v.flying, back = v.menBack;
+    for (let s = 0; s < S; s++) {
+      const x = B[s] * sg;
+      if (x <= 0) continue;
+      const king = x === 2;
+      const dirs = king || back ? ALL : fd;
+      for (let i = 0; i < dirs.length; i++) {
+        const d = dirs[i];
+        let t = NB[s * 4 + d];
+        if (king && fly) while (t >= 0 && B[t] === 0) t = NB[t * 4 + d];
+        if (t < 0 || B[t] * sg >= 0) continue;
+        if (!king && noManKing && (B[t] === 2 || B[t] === -2)) continue;
+        const l = NB[t * 4 + d];
+        if (l >= 0 && B[l] === 0) return true;
+      }
+    }
+    return false;
+  }
+  // does `sd` have any non-capturing move?
+  function hasQuiet(sd) {
+    const sg = sd === 0 ? 1 : -1, fd = FWD[sd];
+    for (let s = 0; s < S; s++) {
+      const x = B[s] * sg;
+      if (x <= 0) continue;
+      if (x === 2) { for (let d = 0; d < 4; d++) { const t = NB[s * 4 + d]; if (t >= 0 && B[t] === 0) return true; } }
+      else { let t = NB[s * 4 + fd[0]]; if (t >= 0 && B[t] === 0) return true; t = NB[s * 4 + fd[1]]; if (t >= 0 && B[t] === 0) return true; }
+    }
+    return false;
+  }
+  const LMRT = new Int8Array(64 * 64);
+  for (let d = 1; d < 64; d++) for (let i = 1; i < 64; i++) LMRT[d * 64 + i] = Math.floor(0.4 + Math.log(d) * Math.log(i + 1) / 2.3);
+  /* Tuned evaluation (strong mode). Linear in features, each with an opening weight and an endgame weight,
+     blended by how full the board is: men and kings by square (side 1 uses the board turned round),
+     plus NX extra features. Weights fitted to self-play results (tools/texel-tune.js, Texel's method).
+     Layout of a weight set: [phase 0 (full board): man by square S, king by square S, extras NX, phase 1 (empty): same]. */
+  const NX = 6; // protected men, mover's pieces en prise, mobility, runaway men, kings with no move, lead x emptiness
+  let W = null; // strong-mode evaluation weights for the current rule set (null = use evaluate)
+  const FV = new Float64Array(2 * (50 + 50 + NX));
+  // features from side 0's view into FV (phase-blended), returns nothing; used by evaluate2 and the tuner
+  function features(side) {
+    const L = 2 * S + NX;
+    FV.fill(0, 0, 2 * L);
+    let m0 = 0, m1 = 0, k0 = 0, k1 = 0;
+    for (let s = 0; s < S; s++) { const x = B[s]; if (x === 1) m0++; else if (x === -1) m1++; else if (x === 2) k0++; else if (x === -2) k1++; }
+    const tot = m0 + m1 + k0 + k1, full = 2 * v.rows * g.half;
+    let ph = (tot - 2) / (full - 2); if (ph < 0) ph = 0; if (ph > 1) ph = 1;
+    const a = ph, b = 1 - ph, late = tot <= (N === 10 ? 20 : 14);
+    let prot = 0, enp0 = 0, enp1 = 0, mob = 0, run = 0, stuck = 0;
+    const fly = v.flying, back = v.menBack;
+    for (let s = 0; s < S; s++) {
+      const x = B[s];
+      if (x === 0) continue;
+      const sg = x > 0 ? 1 : -1, own = x > 0 ? 0 : 1, sq = own === 0 ? s : S - 1 - s;
+      const king = x === 2 || x === -2;
+      const idx = king ? S + sq : sq;
+      FV[idx] += sg * a; FV[L + idx] += sg * b;
+      const fd = FWD[own], bd = FWD[1 - own];
+      if (king) {
+        let mv = 0;
+        for (let d = 0; d < 4; d++) { const t = NB[s * 4 + d]; if (t >= 0 && B[t] === 0) mv++; }
+        mob += sg * mv; if (!mv) stuck += sg;
+      } else {
+        let t = NB[s * 4 + fd[0]]; if (t >= 0 && B[t] === 0) mob += sg;
+        t = NB[s * 4 + fd[1]]; if (t >= 0 && B[t] === 0) mob += sg;
+        const r0 = NB[s * 4 + bd[0]], r1 = NB[s * 4 + bd[1]];
+        if ((r0 < 0 || B[r0] * sg > 0) && (r1 < 0 || B[r1] * sg > 0)) prot += sg;
+        if (late && (own === 0 ? k1 : k0) === 0 && runaway(s, own) > 0) run += sg;
+      }
+      // can the other side jump this piece right now? (attacker next to it, empty square behind it)
+      for (let d = 0; d < 4; d++) {
+        const at = NB[s * 4 + d], l = NB[s * 4 + (3 - d)];
+        if (l < 0 || B[l] !== 0) continue;
+        let q = at;
+        if (fly) while (q >= 0 && B[q] === 0) q = NB[q * 4 + d];
+        if (q < 0 || B[q] * sg >= 0) continue;
+        const ak = B[q] === 2 || B[q] === -2;
+        if (!ak && q !== at) continue;
+        if (!ak && !back) { const aown = own ^ 1; if ((3 - d) !== FWD[aown][0] && (3 - d) !== FWD[aown][1]) continue; }
+        if (!ak && noManKing && king) continue;
+        if (sg > 0) enp0++; else enp1++;
+        break;
+      }
+    }
+    const lead = ((m0 - m1) + (k0 - k1) * 1.3) * (full - tot) / full;
+    const o = 2 * S, enp = side === 0 ? -enp0 : enp1;
+    FV[o] = prot * a; FV[L + o] = prot * b;
+    FV[o + 1] = enp * a; FV[L + o + 1] = enp * b;
+    FV[o + 2] = mob * a; FV[L + o + 2] = mob * b;
+    FV[o + 3] = run * a; FV[L + o + 3] = run * b;
+    FV[o + 4] = stuck * a; FV[L + o + 4] = stuck * b;
+    FV[o + 5] = lead * a; FV[L + o + 5] = lead * b;
+    return L;
+  }
+  // the same sum as features() · W, written out for speed (tests check they agree)
+  function linear2(side) {
+    const L = 2 * S + NX, o = 2 * S;
+    let m0 = 0, k0 = 0, m1 = 0, k1 = 0;
+    for (let s = 0; s < S; s++) { const x = B[s]; if (x === 1) m0++; else if (x === -1) m1++; else if (x === 2) sqList[0][k0++] = s; else if (x === -2) sqList[1][k1++] = s; }
+    const tot = m0 + m1 + k0 + k1, full = 2 * v.rows * g.half;
+    let ph = (tot - 2) / (full - 2); if (ph < 0) ph = 0; if (ph > 1) ph = 1;
+    const late = tot <= (N === 10 ? 20 : 14);
+    let mg = 0, eg = 0, prot = 0, enp0 = 0, enp1 = 0, mob = 0, run = 0, stuck = 0;
+    const fly = v.flying, back = v.menBack;
+    for (let s = 0; s < S; s++) {
+      const x = B[s];
+      if (x === 0) continue;
+      const sg = x > 0 ? 1 : -1, own = x > 0 ? 0 : 1, sq = own === 0 ? s : S - 1 - s;
+      const king = x === 2 || x === -2;
+      const idx = king ? S + sq : sq;
+      if (sg > 0) { mg += W[idx]; eg += W[L + idx]; } else { mg -= W[idx]; eg -= W[L + idx]; }
+      const nb = s * 4;
+      if (king) {
+        let mv = 0;
+        for (let d = 0; d < 4; d++) { const t = NB[nb + d]; if (t >= 0 && B[t] === 0) mv++; }
+        mob += sg * mv; if (!mv) stuck += sg;
+      } else {
+        const fd = FWD[own], bd = FWD[1 - own];
+        let t = NB[nb + fd[0]]; if (t >= 0 && B[t] === 0) mob += sg;
+        t = NB[nb + fd[1]]; if (t >= 0 && B[t] === 0) mob += sg;
+        const r0 = NB[nb + bd[0]], r1 = NB[nb + bd[1]];
+        if ((r0 < 0 || B[r0] * sg > 0) && (r1 < 0 || B[r1] * sg > 0)) prot += sg;
+        if (late && (own === 0 ? k1 : k0) === 0 && runaway(s, own) > 0) run += sg;
+      }
+      for (let d = 0; d < 4; d++) {
+        const l = NB[nb + 3 - d];
+        if (l < 0 || B[l] !== 0) continue;
+        const at = NB[nb + d];
+        let q = at;
+        if (fly) while (q >= 0 && B[q] === 0) q = NB[q * 4 + d];
+        if (q < 0 || B[q] * sg >= 0) continue;
+        const ak = B[q] === 2 || B[q] === -2;
+        if (!ak && q !== at) continue;
+        if (!ak && !back) { const fa = FWD[own ^ 1]; if ((3 - d) !== fa[0] && (3 - d) !== fa[1]) continue; }
+        if (!ak && noManKing && king) continue;
+        if (sg > 0) enp0++; else enp1++;
+        break;
+      }
+    }
+    const lead = ((m0 - m1) + (k0 - k1) * 1.3) * (full - tot) / full;
+    const enp = side === 0 ? -enp0 : enp1;
+    mg += prot * W[o] + enp * W[o + 1] + mob * W[o + 2] + run * W[o + 3] + stuck * W[o + 4] + lead * W[o + 5];
+    eg += prot * W[L + o] + enp * W[L + o + 1] + mob * W[L + o + 2] + run * W[L + o + 3] + stuck * W[L + o + 4] + lead * W[L + o + 5];
+    EV_M[0] = m0; EV_M[1] = k0; EV_M[2] = m1; EV_M[3] = k1;
+    return ph * mg + (1 - ph) * eg;
+  }
+  const EV_M = new Int32Array(4);
+  function evaluate2(side) {
+    let sc = Math.round(linear2(side));
+    // the hand-written endgame knowledge of evaluate() on top (kings-only technique, flying-king draws)
+    const m0 = EV_M[0], k0 = EV_M[1], m1 = EV_M[2], k1 = EV_M[3];
+    if (m0 + m1 === 0 && k0 && k1) {
+      if (k0 === k1) sc = Math.trunc(sc / 4);
+      const strong = k0 > k1 ? 0 : k1 > k0 ? 1 : -1;
+      if (strong >= 0) {
+        const ws = 1 - strong, sgn = strong === 0 ? 1 : -1;
+        let bonus = 0;
+        for (let i = 0; i < (strong === 0 ? k0 : k1); i++) {
+          let best = 99;
+          for (let j = 0; j < (ws === 0 ? k0 : k1); j++) best = Math.min(best, distTab[sqList[strong][i] * S + sqList[ws][j]]);
+          bonus -= best * 4;
+        }
+        for (let j = 0; j < (ws === 0 ? k0 : k1); j++) {
+          const w = sqList[ws][j];
+          if (!v.flying && dblCorner[w]) bonus -= 12;
+          bonus -= kingTab[w];
+        }
+        sc += sgn * bonus;
+      }
+    }
+    if (v.flying) {
+      if ((k1 === 1 && m1 === 0 && m0 + k0 <= 3 && k0 >= 1) || (k0 === 1 && m0 === 0 && m1 + k1 <= 3 && k1 >= 1)) {
+        const lone = k1 === 1 && m1 === 0 && m0 + k0 <= 3 ? 1 : 0;
+        const big = lone === 0 ? m1 + k1 : m0 + k0;
+        if (big <= 2 || (v.id !== 'russian') || onMain[sqList[lone][0]]) sc = Math.trunc(sc / 12);
+      }
+    }
+    if (sc > 20000) sc = 20000; else if (sc < -20000) sc = -20000;
+    return side === 0 ? sc : -sc;
+  }
+  // starting weights that reproduce roughly what evaluate() says (the tuner starts from these)
+  function defaultW() {
+    const L = 2 * S + NX, w = new Float64Array(2 * L);
+    for (let p = 0; p < 2; p++) for (let s = 0; s < S; s++) {
+      w[p * L + s] = MAN + advTab[0][s] + (p ? advLate[0][s] : 0);
+      w[p * L + S + s] = KING + kingTab[s];
+    }
+    for (let p = 0; p < 2; p++) { w[p * L + 2 * S + 3] = p ? 60 : 30; w[p * L + 2 * S + 5] = 50; }
+    return w;
+  }
+  // which tuned weight set each rule set uses (none = the hand-written evaluate)
+  const TUNED_FOR = { american: 'american', casual: 'american' };
+  // American: fitted 2026-12-01 to 121,161 positions from 1,172 self-play games (tools/texel-tune.js)
+  const TUNED = {
+    american: [121,121,121,118,113,116,115,116,114,118,119,113,109,115,115,111,106,114,111,108,104,110,112,107,103,106,105,104,105,108,114,112,134,140,137,132,134,139,141,136,138,143,140,136,138,143,145,140,140,145,143,138,136,140,143,138,136,140,138,134,132,136,138,134,6,2,-1,27,0,53,
+      317,317,317,314,255,257,257,256,215,217,218,212,173,179,180,176,145,149,149,147,120,125,127,125,108,109,108,109,107,110,112,111,136,144,140,133,135,140,142,136,138,144,141,136,138,142,145,139,139,146,142,137,136,140,143,138,135,140,139,135,132,136,139,135,7,3,9,54,0,62],
+  };
+  const WSETS = {}; // rule set id -> weights (filled from TUNED below)
+  function setW() {
+    const fam = TUNED_FOR[v.id];
+    W = fam && TUNED[fam] && TUNED[fam].length === 2 * (2 * S + NX) ? (WSETS[fam] || (WSETS[fam] = Float64Array.from(TUNED[fam]))) : null;
+  }
+  function evalS(side) { return W && X.ev ? evaluate2(side) : evaluate(side); }
+
+  function search2(depth, alpha, beta, ply, side, kq, ext) {
+    if ((++nodes & 1023) === 0 && timeUp()) aborted = true;
+    if (aborted) return 0;
+    hashLo[ply] = hLo; hashHi[ply] = hHi;
+    if (kingLimit && kq >= kingLimit) return 0;
+    if (ply >= egLeft) return 0;
+    if (kq >= 4 && isRepetition(ply, kq)) return 0;
+    if (ply >= MAXPLY - 2) return evalS(side);
+    const base = ply * MM;
+    let n, stand = -INF;
+    if (depth <= 0) {
+      if (!anyCap(side)) {
+        // nothing to take: the position is quiet for the side to move ...
+        if (X.thr && depth === 0 && ext < X.thr && anyCap(1 - side)) { depth = 1; ext++; } // ... unless a piece hangs
+        else return hasQuiet(side) ? evalS(side) : -(MATE - ply);
+      }
+    }
+    if (depth <= 0) {
+      n = gen(ply, side, true);
+      if (!v.mandatory) { // casual: a capture may be declined, so standing pat is allowed
+        stand = evalS(side);
+        if (stand >= beta) return stand;
+        if (stand > alpha) alpha = stand;
+      }
+    } else {
+      n = gen(ply, side, false);
+      if (n === 0) return -(MATE - ply);
+    }
+    const capturing = mNc[base] > 0;
+    const pv = beta - alpha > 1;
+    // forced replies cost no depth
+    if (depth > 0 && (n === 1 || (X.capx === 2 && capturing && v.mandatory))) depth++;
+
+    const ti = probe2();
+    let ttm = -1;
+    if (ti >= 0) {
+      const sg = t2Sig[ti];
+      for (let i = 0; i < n; i++) if (sig(base + i) === sg) { ttm = i; break; }
+      if (t2Depth[ti] >= depth) {
+        let sc = t2Score[ti];
+        if (sc > MATE - 500) sc -= ply; else if (sc < -MATE + 500) sc += ply;
+        const f = t2Flag[ti] & 3;
+        if (f === EXACT) return sc;
+        if (f === LOWER && sc >= beta) return sc;
+        if (f === UPPER && sc <= alpha) return sc;
+      }
+    }
+    // far above beta in a quiet spot close to the leaves: stop here
+    if (X.rfp && !pv && depth > 0 && depth <= X.rfpD && !capturing && beta < MATE - 500 && beta > -MATE + 500) {
+      const ev = evalS(side);
+      if (ev - X.rfpM * depth >= beta && !anyCap(1 - side)) return ev;
+    }
+    orderScore(ply, n, ttm, ply);
+    const a0 = alpha;
+    let best = stand, bestSig = 0, bestKey = -1;
+    for (let i = 0; i < n; i++) {
+      pick(ply, i, n);
+      const k = base + i;
+      const quiet = mNc[k] === 0;
+      const nkq = quiet && (mPiece[k] === 2 || mPiece[k] === -2) ? kq + 1 : 0;
+      const ms = mScore[k];
+      make(k);
+      let sc;
+      if (i === 0) sc = -search2(depth - 1, -beta, -alpha, ply + 1, 1 - side, nkq, ext);
+      else {
+        let red = 0;
+        if (X.lmr && depth >= 3 && quiet && !mCrown[k] && i >= (pv ? 3 : 2) && ms < 300000) {
+          red = LMRT[(depth > 63 ? 63 : depth) * 64 + (i > 63 ? 63 : i)];
+          if (pv) red--;
+          if (ms > 4000) red--;
+          if (red > depth - 2) red = depth - 2;
+          if (red < 0) red = 0;
+        }
+        sc = -search2(depth - 1 - red, -alpha - 1, -alpha, ply + 1, 1 - side, nkq, ext);
+        if (red && sc > alpha && !aborted) sc = -search2(depth - 1, -alpha - 1, -alpha, ply + 1, 1 - side, nkq, ext);
+        if (sc > alpha && sc < beta && !aborted) sc = -search2(depth - 1, -beta, -alpha, ply + 1, 1 - side, nkq, ext);
+      }
+      unmake(k);
+      if (aborted) return 0;
+      if (sc > best) { best = sc; bestSig = sig(k); bestKey = mFrom[k] * 64 + mTo[k]; }
+      if (sc > alpha) alpha = sc;
+      if (alpha >= beta) {
+        if (quiet) {
+          if (killer[ply * 2] !== bestKey) { killer[ply * 2 + 1] = killer[ply * 2]; killer[ply * 2] = bestKey; }
+          if (depth > 0) hist[mFrom[k] * 50 + mTo[k]] += depth * depth;
+        }
+        break;
+      }
+    }
+    store2(depth, best <= a0 ? UPPER : best >= beta ? LOWER : EXACT, best, bestSig, ply);
+    return best;
+  }
+
   // ------------------------------------------------------------------ public API
   function loadState(st) {
     setVariant(st.variant);
@@ -526,6 +860,17 @@
     if (!legal.length) return { move: null, score: -MATE, depth: 0, nodes: 0, pv: [], roots: [] };
     loadState(st);
     if (opts.newGame) clearTT();
+    STRONG = !!opts.strong;
+    if (STRONG) {
+      initTT2();
+      t2Age = (t2Age % 62) + 1;
+      X = opts.x ? Object.assign({}, XDEF, opts.x) : XDEF;
+      setW();
+      if (opts.w) W = Float64Array.from(opts.w); // tuning only
+      for (let i = 0; i < hist.length; i++) hist[i] >>= 3;
+      hashLo[0] = hLo; hashHi[0] = hHi;
+    }
+    const rs = STRONG ? (d, a, b, sd, kq) => search2(d, a, b, 1, sd, kq, 0) : (d, a, b, sd, kq) => search(d, a, b, 1, sd, kq, false);
     nodes = 0; aborted = false;
     nodeLimit = opts.nodes || 0;
     stopAt = opts.ms ? Date.now() + opts.ms : 0;
@@ -550,10 +895,10 @@
         make(k);
         const kq = roots[ri].em.caps.length === 0 && Math.abs(mPiece[k]) === 2 ? st.kq + 1 : 0;
         let sc;
-        if (opts.multi || oi === 0) sc = -search(d - 1, -INF, INF, 1, 1 - side, kq, false);
+        if (opts.multi || oi === 0) sc = -rs(d - 1, -INF, INF, 1 - side, kq);
         else {
-          sc = -search(d - 1, -alpha - 1, -alpha, 1, 1 - side, kq, false);
-          if (sc > alpha && !aborted) sc = -search(d - 1, -beta, -alpha, 1, 1 - side, kq, false);
+          sc = -rs(d - 1, -alpha - 1, -alpha, 1 - side, kq);
+          if (sc > alpha && !aborted) sc = -rs(d - 1, -beta, -alpha, 1 - side, kq);
         }
         unmake(findRoot(roots[ri].em, side, true));
         if (aborted) break;
@@ -619,10 +964,11 @@
       seen.add(key);
       const n = gen(ply, side, false);
       if (!n) break;
-      const ti = hLo & TT_MASK;
-      if (ttKey[ti] !== hHi || !ttFlag[ti]) break;
+      let sg;
+      if (STRONG) { const t2 = probe2(); if (t2 < 0) break; sg = t2Sig[t2]; }
+      else { const ti = hLo & TT_MASK; if (ttKey[ti] !== hHi || !ttFlag[ti]) break; sg = ttSig[ti]; }
       let found = -1;
-      for (let i = 0; i < n; i++) if (sig(ply * MM + i) === ttSig[ti]) { found = ply * MM + i; break; }
+      for (let i = 0; i < n; i++) if (sig(ply * MM + i) === sg) { found = ply * MM + i; break; }
       if (found < 0) break;
       pv.push(moveOf(found));
       make(found); made.push(found); side = 1 - side;
@@ -651,5 +997,13 @@
   const isMate = sc => Math.abs(sc) > MATE - 500;
   function winChance(sc) { if (isMate(sc)) return sc > 0 ? 1 : 0; return 1 / (1 + Math.exp(-sc / 160)); }
 
-  return { think, perft, staticEval, MATE, isMate, winChance, clearTT, setVariant };
+  // for tools/texel-tune.js: the feature vector of a position, and the starting weights of a rule set
+  const tune = {
+    feat(variant, board, turn) { setVariant(variant); for (let s = 0; s < S; s++) B[s] = board[s]; const L = features(turn); return FV.slice(0, 2 * L); },
+    defaultW(variant) { setVariant(variant); return Array.from(defaultW()); },
+    weights(variant) { setVariant(variant); setW(); return W ? Array.from(W) : null; },
+    linear(variant, board, turn, w) { setVariant(variant); for (let s = 0; s < S; s++) B[s] = board[s]; const keep = W; W = w; const r = linear2(turn); W = keep; return r; },
+    evalW(variant, board, turn, w) { setVariant(variant); for (let s = 0; s < S; s++) B[s] = board[s]; const keep = W; W = w; const r = evaluate2(turn); W = keep; return turn === 0 ? r : -r; }, // side 0's view
+  };
+  return { think, perft, staticEval, MATE, isMate, winChance, clearTT, setVariant, tune };
 });

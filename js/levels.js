@@ -11,7 +11,9 @@
     { id: 2, name: 'Easy', note: 'Looks 4 ahead', opts: { depth: 4, multi: true, noise: 45 } },
     { id: 3, name: 'Medium', note: 'Club player', opts: { nodes: 2500, multi: true, noise: 15 } },
     { id: 4, name: 'Hard', note: 'Strong', opts: { nodes: 100000 } },
-    { id: 5, name: 'Expert', note: 'Full strength', opts: { nodes: 450000 } },
+    // Expert since 2026-12-01: the strong search with the tuned evaluation (engine.js, opts.strong); 400,000
+    // nodes there take about the same time as the old 450,000 (measured), see docs/ai-strength.md
+    { id: 5, name: 'Expert', note: 'Full strength', opts: { nodes: 400000, strong: true } },
   ];
   const byId = id => LEVELS.find(l => l.id === id) || LEVELS[2];
   // The search options for one move. The strong levels would always play the same game from the same

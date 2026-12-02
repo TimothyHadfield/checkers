@@ -72,7 +72,7 @@
     const pending = new Map();
     function make() {
       try {
-        w = new Worker('js/worker.js?v=2');
+        w = new Worker('js/worker.js?v=3');
         w.onmessage = e => {
           const d = e.data || {};
           const p = pending.get(d.id);
