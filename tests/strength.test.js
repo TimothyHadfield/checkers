@@ -11,6 +11,14 @@ test('Expert uses the strong search; the other levels keep their old budgets', (
   assert.equal(L.byId(5).opts.strong, true);
   for (const id of [1, 2, 3, 4]) assert.ok(!L.byId(id).opts.strong, L.byId(id).name);
   assert.deepEqual(L.byId(4).opts, { nodes: 100000 });
+  // only where it measured stronger: other rule sets keep the old Expert exactly
+  const mid = v => { let st = R.newGame(v); for (let i = 0; i < 10; i++) { const ms = R.legal(st); st = R.act(st, st.turn, { path: ms[0].path }); } return st; };
+  assert.equal(L.optsFor(5, mid('american'), 1).strong, true);
+  assert.equal(L.optsFor(5, mid('casual'), 1).strong, true);
+  for (const v of ['international', 'russian', 'brazilian', 'pool', 'italian', 'spanish', 'flykings']) {
+    const o = L.optsFor(5, mid(v), 1);
+    assert.ok(!o.strong && o.nodes === 450000, v);
+  }
 });
 
 test('strong search plays only legal moves in every rule set', () => {
