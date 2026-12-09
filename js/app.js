@@ -624,8 +624,12 @@
     const land = isLand();
     const size = wide ? fitBoard(vPlay, 72 + 12, 340 + 18 + 26) : land ? landBoard(vPlay, 290) :fitBoard(vPlay, 36 * 2 + 8 + 36 + 44 + 6 * 5 + (st.offer >= 0 ? 0 : 0), 0);
     const boardInner = boardFor(c, flip);
-    const end = st.result && !ending ? '<div class="endcard"><div class="panel"><h2>' + esc(resultText(c).split(' · ')[0]) + '</h2><span class="muted">' + esc(R.REASONS[st.result.reason] || '') + '</span>' + endNote(c) +
-      '<div class="row"><button class="btn" data-act="review">Review</button><button class="btn primary" data-act="new">New game</button></div></div></div>' : '';
+    // Tim, 2026-12-09: "Once a game finishes, the user wants to be able to see how everything went ... or just
+    // have a picture of the board". "See the board" puts the end card aside; the bar under the board brings it back.
+    const endView = !!st.result && !ending && ui.endView === gameKey(c);
+    const end = st.result && !ending && !endView ? '<div class="endcard"><div class="panel"><h2>' + esc(resultText(c).split(' · ')[0]) + '</h2><span class="muted">' + esc(R.REASONS[st.result.reason] || '') + '</span>' + endNote(c) +
+      '<div class="row"><button class="btn" data-act="review">Review</button><button class="btn primary" data-act="new">New game</button></div><button class="btn" data-act="seeboard">See the board</button></div></div>' : '';
+    const endBar = endView ? '<div class="offerbar endbar"><span class="grow">Game over · ' + esc(resultText(c).split(' · ')[0]) + '</span><button class="btn small primary" data-act="showresult">Show result</button></div>' : '';
     const offerMine = st.offer >= 0 && !st.result && (c.mode === 'two' || (c.mode === 'online' && net.snap.myTurn));
     const offer = offerMine ? '<div class="offerbar"><span class="grow">' + esc(sideName(st.variant, st.offer)) + ' offers a draw</span><button class="btn small" data-act="decline">Decline</button><button class="btn small primary" data-act="accept">Accept</button></div>' : '';
     const acts = '<div class="acts">' +
@@ -636,7 +640,7 @@
       vPlay.innerHTML = '<div id="game"' + (land ? ' class="land" style="--bw:' + size + 'px"' : '') + '>' + top +
         '<div class="evalbar h' + (coachOn ? '' : ' off') + '" style="width:' + size + 'px;align-self:center;' + barCol + '%"></i></div>' +
         '<div class="board-wrap" style="width:' + size + 'px;align-self:center">' + boardInner + end + '</div>' +
-        bottom + (offer || coachLine(c)) + acts + '</div>';
+        bottom + (offer || endBar || coachLine(c)) + acts + '</div>';
     } else {
       // the side panel shows what was best at the last position where the player (not the computer) moved
       let k = st.ply - 1;
@@ -650,7 +654,7 @@
         '<div id="g-side">' + (offer || coachLine(c)) +
         (coachOn ? '<div class="panel pv">' + (pvTxt ? '<span class="label">' + (c.mode === 'two' ? 'Best at the last move' : 'Best at your last move') + '</span><div>' + pvTxt + '</div>' : '<span class="muted">After each move, the best line from that position shows here.</span>') + '</div>' : '') +
         '<div class="panel sheetpaper" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:6px"><div class="row"><span class="label grow">Moves</span><span class="muted small">' + esc(V(st.variant).long) + '</span></div><div class="scroll" id="mlist">' + moveListHTML(st, c.anal, st.ply - 1) + '</div></div>' +
-        acts + '</div></div>';
+        endBar + acts + '</div></div>';
       const ml = $('#mlist'); if (ml) ml.scrollTop = ml.scrollHeight;
     }
     ui.shown = { key: gameKey(c), ply: st.ply, st };
@@ -922,6 +926,8 @@
     }
     if (k === 'review') { showTab('review', true); return; }
     if (!c) return;
+    if (k === 'seeboard') { ui.endView = gameKey(c); renderPlay(); return; }
+    if (k === 'showresult') { ui.endView = null; renderPlay(); return; }
     if (k === 'hint') {
       markHelped('Hint');
       const a = c.anal[c.st.ply];

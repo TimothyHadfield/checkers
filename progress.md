@@ -40,6 +40,9 @@ Budgets: Beginner depth 2 + noise 140, Easy depth 4 + noise 45, Medium 2,500 nod
 Checkers is very drawish at the top (it is solved as a draw), so strong levels draw each other a lot.
 New rule sets (2026-10-28, 24 games, Hard vs Medium only, `tools/measured-italian.json` / `measured-pool.json`): Italian Hard 17-5-2 = **81%** (±16 at 95%), Pool Hard 16-3-5 = **73%** (±18). Other pairs and Spanish/Kings fly not measured.
 
+## End view (2026-12-09) — live
+Tim: "Once a game finishes, the user wants to be able to see how everything went ... or just have a picture of the board". End card has "See the board": hides the card (board undimmed, every square tappable-clear) and shows a warm bar "Game over · <result> · Show result" (offerbar look) above the buttons (laptop: bottom of the side panel). `ui.endView` = gameKey, so a new game starts normal. History: the existing Review button (move list with grades) stays on the card; on laptop the move list stays in the side panel. Test: `node tests/endview-ui.mjs <url>` (serve first; WebKit 393x659 + Chromium 1280x800) failed on the old live build, passes now. NOT verified: online game end, sideways phone. Labels "See the board"/"Show result" are plain picks for Tim.
+
 ## Standing instructions (Tim's words)
 - "add risk, clue, battleship, connect four, stratego, clue, checkers, pandemic, splendor, king of tokyo, 7 wonders, and evolution to the list of games."
 - "add opptional sounds you can add to the games that reflect what's happening in the game accurately as well as win celebrations, and other fun annimations to go along with everything. Just make sure everything is customizable in the settings so the user can play as preffered." (2026-10-20)
