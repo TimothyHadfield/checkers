@@ -465,6 +465,7 @@
         '<div class="row"><span class="label grow">Level' + eloNote() + '</span>' + qBtn(levelNote()) + '</div>' +
         '<div class="seg tight" data-set="level">' + L.LEVELS.map(l => '<button data-v="' + l.id + '" aria-pressed="' + (s.level === l.id) + '">' + esc(l.name) + '</button>').join('') + '</div>' +
         '<div class="label">You play</div><div class="seg tight" data-set="side">' + sides.map(x => '<button data-v="' + x[0] + '" aria-pressed="' + (s.side === x[0]) + '">' + esc(x[1]) + (x[2] ? '<small>' + x[2] + '</small>' : '') + '</button>').join('') + '</div>') +
+      (two || !P ? '' : P.challengeHTML()) +
       '<button class="btn primary" data-start style="width:100%">Start</button>' +
       '<button class="btn" data-on="open" style="width:100%">Play online</button>' +
       '</div></div>';
@@ -510,6 +511,7 @@
     if (opts.daily) store.game.daily = opts.daily;
     if (opts.guided) store.game.guided = true;
     if (opts.helped) store.game.helped = true;
+    logStart(true);
     if (!opts.guided && tour) tour.stop();
     if (COACH) COACH.closeOffer(); // the "New to checkers?" card never sits over a game
     ui.gen++; ui.sel = null; ui.roots = {}; ui.shown = null; ui.hint = null; ui.thinking = false;
@@ -554,7 +556,7 @@
   function coachLine(c) {
     const st = c.st, bot = bottomSide(c);
     const a = c.anal[st.ply];
-    const coachOn = store.settings.coach || c.mode === 'online' && false;
+    const coachOn = coachIs(c);
     const ev = coachOn && !st.result ? '<span class="ev" style="color:' + evColor(a && a.e, bot) + '">' + evalText(a ? a.e : null, bot) + '</span>' : '';
     let msg = '';
     const last = st.ply > 0 ? c.anal[st.ply - 1] : null;
@@ -569,7 +571,7 @@
       if (dc && dc.left <= 10) msg += ' <span class="muted">· draw ' + (dc.why === 'repeat' ? 'if repeated' : 'in ' + dc.left) + '</span>';
       if (!msg) msg = c.mode === 'two' ? esc(sideName(st.variant, st.turn)) + ' to move' : canIAct(c) ? 'Your move' : 'Waiting…';
     }
-    return '<div class="coach">' + ev + '<span class="msg">' + msg + '</span>' +
+    return '<div class="coach">' + (P ? P.markHTML(c.mode === 'online' ? 'online' : 'g') : '') + ev + '<span class="msg">' + msg + '</span>' +
       (coachOn ? qBtn('The number is the coach’s score from your side: +1.0 is as good as one extra man. The badge grades the last move by how much it lost compared with the best move. Checkers is a draw with perfect play, so small numbers mean an even game.') : '') + '</div>';
   }
   function evColor(e, side) {
@@ -612,7 +614,7 @@
   }
   function renderGame(c) {
     const st = c.st, bot = bottomSide(c), flip = bot === 1, wide = isWide();
-    const coachOn = store.settings.coach;
+    const coachOn = coachIs(c);
     maybeFinale(c);
     const ending = !!st.result && finaleOn(c);
     const a = c.anal[st.ply];
@@ -705,7 +707,7 @@
   }
   const startsWith = (p, pre) => pre.every((x, i) => p[i] === x);
   function canUndo(c) {
-    if (c.mode === 'online' || !c.st.moves.length || c.daily) return false;
+    if (c.mode === 'online' || !c.st.moves.length || c.daily || (P && P.isChallenge())) return false;
     // a resignation or an agreed draw is final (it is not a move that can be taken back)
     if (c.st.result && (c.st.result.reason === 'resign' || c.st.result.reason === 'agreed')) return false;
     if (c.mode === 'two') return c.st.moves.length > (c.book || 0);
@@ -835,7 +837,7 @@
     const c = cur();
     if (!c) return;
     const st = c.st;
-    if (c.mode !== 'online' && store.settings.coach || c.mode === 'online' && store.settings.coach) requestCoach(c);
+    if (coachIs(c)) requestCoach(c);
     if (!g || c.mode !== 'computer' || st.result) return;
     if (st.offer >= 0 && st.offer === g.my) { computerAnswersDraw(); return; }
     if (st.turn === g.my || ui.thinking || document.hidden) return;
@@ -973,7 +975,9 @@
           store.game.st = R.act(store.game.st, side, { resign: true }); ui.gen++; ui.thinking = false; finishGame(); save(); renderPlay();
         });
       } else if (k === 'new') {
-        if (c.mode === 'online') confirmBox('Leave this room? A computer takes your seat.', 'Leave', leaveOnline);
+        const slot = c.mode === 'online' ? 'online' : 'g', open = P && P.openGame(slot);
+        if (open && open.c) P.confirmQuit(slot).then(yes => { if (yes) gameAction('new'); });
+        else if (c.mode === 'online') confirmBox('Leave this room? A computer takes your seat.', 'Leave', leaveOnline);
         else if (over || !st.moves.length) gameAction('new');
         else confirmBox(quitPending() ? 'Quit this game and start again? It counts as a loss.' : 'Quit this game and start again?', 'Quit', () => gameAction('new'));
       } else if (k === 'rules') { rulesSheet(st.variant); } else if (k === 'me' && P) { P.openPanel(); }
@@ -1011,13 +1015,18 @@
     const playing = snap.status === 'playing' || snap.status === 'finished';
     if (snap.status === 'closed' || snap.status === 'left') {
       store.online = false; save();
-      if (snap.status === 'closed') toast('The room was closed');
+      if (snap.status === 'closed') { toast('The room was closed'); if (P) P.cancel('online'); } // not your loss
+      else if (P) P.abandon('online');
       net.snap = null; ui.onlineAnal = null;
     }
     if (playing && snap.pub) {
       const st = snap.pub.g;
       const oldSt = prev && prev.pub && prev.pub.g;
       net.busy = false;
+      if (P && !st.result && snap.mySeat >= 0) {
+        const my = OG.sideOf(snap.pub, snap.mySeat), opp = snap.seats[1 - snap.mySeat];
+        P.begin({ slot: 'online', key: snap.code, mode: 'online', players: 2, seat: st.start.turn === my ? 1 : 2, variant: PK.variantName(st), opp: opp && opp.kind === 'computer' ? [PK.LEVEL_IDS[(snap.options || {}).level || 4]] : null });
+      }
       if (snap.status === 'finished' && !ui.onlineSaved) {
         ui.onlineSaved = true;
         store.last = { st, mode: 'online', level: 0, my: snap.mySeat >= 0 ? OG.sideOf(snap.pub, snap.mySeat) : 0, anal: ui.onlineAnal || {}, started: Date.now() };
@@ -1051,6 +1060,7 @@
     store.online = false; ui.online = false; save();
     net.snap = null; ui.onlineAnal = null; ui.onlineSaved = false;
     if (r) r.leave().catch(() => {});
+    if (P) P.abandon('online'); // nothing open any more = nothing happens
     if (layerOn() && history.state.layer === 'online') popQuiet();
     renderPlay();
   }
@@ -1118,7 +1128,7 @@
     } else {
       body = '<div class="panel"><span class="label">Your name</span>' +
         '<input class="txt" id="on-name" maxlength="20" autocomplete="nickname" placeholder="Name" value="' + esc(store.settings.name || '') + '">' +
-        '<button class="btn primary" data-on="create" style="width:100%">Create a room</button>' +
+        (P ? P.challengeHTML() : '') + '<button class="btn primary" data-on="create" style="width:100%">Create a room</button>' +
         '<p class="muted small" style="margin:0">Uses the rules and side you picked. The other seat can be a friend or a computer.</p></div>' +
         '<div class="panel"><span class="label">Join a friend</span><div class="row">' +
         '<input class="txt code" id="on-code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code">' +
@@ -1598,7 +1608,7 @@
     const k = e.target.dataset.sw;
     if (!k) return;
     store.settings[k] = e.target.checked; save();
-    if (k === 'coach' && e.target.checked) { const c = cur(); if (c) requestCoach(c); }
+    if (k === 'coach' && e.target.checked) { const c = cur(); if (c && coachIs(c)) requestCoach(c); }
   });
   vSet.addEventListener('click', e => {
     const r = e.target.closest('[data-rules]');
@@ -1619,7 +1629,7 @@
       game: 'checkers', levels: LEVEL_RATINGS.map(l => ({ id: l.id, name: l.name, rating: l.rating })), achievements: PK.ACHIEVEMENTS,
       modes: { help: { name: 'Computer, with help' }, two: { name: '2 players' }, online: { name: 'Online' } },
       daily: { title: 'Daily game', onPlay: () => { P.closePanel(); startDaily(); } },
-      draws: true, name: store.settings.name || undefined,
+      draws: true, log: PK.LOG, name: store.settings.name || undefined,
       onChange: what => { if ((what === 'result' || what === 'me' || what === 'import' || what === 'reset') && !store.game && ui.tab === 'play' && !ui.online) renderPlay(); },
     });
   }
@@ -1635,13 +1645,14 @@
     const res = PK.profileResult(g);
     if (!res) return;
     if (g.daily) res.date = g.daily;
+    res.log = g.mode === 'two' ? { players: 2, variant: PK.variantName(g.st) } : PK.details(g);
     const out = P.recordResult(res);
     if (out && out.elo) g.elo = out.elo;
   }
   function recordOnline(c) {
     if (!P || !PK || !net.snap || net.snap.mySeat < 0) return;
     const res = PK.profileResult({ st: c.st, mode: 'online', my: c.my });
-    if (res) P.recordResult(res);
+    if (res) P.recordResult(Object.assign(res, { log: Object.assign(PK.details({ st: c.st, my: c.my }), { slot: 'online' }) }));
   }
   // the loss that leaving the game on the table now would record (null: leaving is free)
   function quitPending() {
@@ -1651,14 +1662,27 @@
   }
   function abandonGame() {
     const res = quitPending();
+    if (P && !res) P.abandon();   // nothing to lose, unless it was a challenge game
     if (!res || !P) return;
     store.game.counted = true;
     if (store.game.daily) res.date = store.game.daily;
-    P.recordResult(res);
+    P.recordResult(Object.assign(res, { log: Object.assign(PK.details(store.game), { abort: true }) }));
     toast(store.game.daily ? 'Daily game left: counted as a loss' : 'Game left: counted as a loss');
+  }
+  /** The coach is off in a challenge game (so are Hint and Undo). */
+  function coachIs(c) { return store.settings.coach && !(P && P.isChallenge(c.mode === 'online' ? 'online' : 'g')); }
+  /** The game on the table, for the log; after a reload the same record carries on. */
+  function logStart(fresh) {
+    const g = store.game;
+    if (!P || !PK) return;
+    if (!g || g.guided || g.st.result) { P.settle(false); return; }
+    const comp = g.mode === 'computer', id = comp ? PK.LEVEL_IDS[g.level] : null;
+    P.begin({ key: g.started, mode: comp ? 'computer' : 'friends', level: id, players: 2, seat: comp ? (g.st.start.turn === g.my ? 1 : 2) : null, opp: id ? [id] : null, variant: PK.variantName(g.st), daily: !!g.daily,
+      challenge: fresh && comp && !g.helped ? undefined : false });
   }
   function markHelped(what) {
     const g = store.game;
+    if (P && g && g.mode === 'computer') P.used(what.toLowerCase());
     if (!g || g.mode !== 'computer' || g.helped || g.guided || g.st.result) return;
     g.helped = true; save();
     toast(what + ' used: this game won’t change your Elo');
@@ -1679,6 +1703,7 @@
     if (g && g.daily && !g.st.result) { showTab('play', ui.tab !== 'play'); toast('Your Daily game is on the table'); return; }
     if (P.daily.played()) { P.openPanel({ tab: 'daily' }); return; }
     if (ui.online || net.room) { toast('Leave the online room first'); return; }
+    const open = P.openGame(); if (open && open.c) { P.confirmQuit().then(yes => { if (yes) { P.abandon(); store.game = null; startDaily(); } }); return; }
     const day = P.daily.date();
     const d = PK.dailySetup(P.daily.rng(day));
     startGame({ variant: 'american', mode: 'computer', level: 4, my: d.my, opening: d.opening, daily: day });
@@ -1726,17 +1751,22 @@
   const first = (location.hash || '').slice(1);
   try { history.replaceState({ tab: first || 'play' }, '', location.hash || '#play'); } catch (e) { /* file:// */ }
   showTab(first || 'play', false);
+  logStart(false); renderIfMark();
+  function renderIfMark() { if (P && P.isChallenge() && ui.tab === 'play') renderPlay(); }
   if (store.game && !store.game.st.result) afterChange();
   if (tour) {
     if (store.game && store.game.guided && !store.game.st.result) tour.resume(); // carry on after a reload
     else if (!store.game && !store.last && !store.online && P && !P.stats().games && !tour.seen() && (first || 'play') === 'play')
       COACH.offer({ id: 'ck-first', title: 'New to checkers?', text: 'A guided first game against the Beginner computer, one step at a time.', yes: 'Teach me', no: 'No thanks', onYes: () => startGuided(), place: 'auto', avoid: ['[data-start]'] });
   }
+  const roomKept = () => { let k = null; try { k = localStorage.getItem('online.checkers'); } catch (e) { /* blocked */ } if (P) P.settle(!!k, 'online'); };
+  if (!store.online) roomKept();
   if (store.online) {
     ui.online = true; net.connecting = true; renderPlay();
     loadOnline().then(r => r.resume()).then(ok => {
       net.connecting = false;
       if (!ok) { store.online = false; ui.online = false; save(); }
+      roomKept();
       renderPlay();
     }).catch(() => { net.connecting = false; store.online = false; ui.online = false; save(); renderPlay(); });
   }

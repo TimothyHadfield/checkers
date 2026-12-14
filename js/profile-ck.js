@@ -58,6 +58,32 @@
     return { lost: start - count(s.board), kings, variant: st.variant, moves: st.moves.length };
   }
 
+  /** Names for the Stats tab (the game log, kit 2.0). */
+  const LOG = {
+    roundsName: 'Your moves', seatTitle: 'Turn order', seats: { 1: 'You moved first', 2: 'They moved first' }, par: () => 0.5,
+    note: 'No undo, hints or coach. Quitting is a loss.',
+    x: { took: { name: 'Pieces taken' }, lost: { name: 'Pieces lost' }, kings: { name: 'Most kings at once' }, jump: { name: 'Longest jump' },
+      end: { name: 'Ended by', words: (R && R.REASONS) || {} } },
+  };
+  const variantName = st => ((R.VARIANTS[st.variant] || {}).name || st.variant);
+  /** One game's numbers for the log. g = { st, my, book } */
+  function details(g) {
+    const st = g.st, my = g.my || 0;
+    let s = R.newGame(st.variant, { board: st.start.board, turn: st.start.turn });
+    const cnt = (b, side) => b.reduce((n, x) => n + (x !== 0 && (x > 0) === (side === 0) ? 1 : 0), 0);
+    const a0 = cnt(s.board, my), b0 = cnt(s.board, 1 - my), king = my === 0 ? 2 : -2;
+    let kings = 0, jump = 0, mine = 0;
+    st.moves.forEach((p, i) => {
+      const who = s.turn, was = cnt(s.board, 1 - my);
+      s = R.act(s, who, { path: p });
+      if (who === my) { jump = Math.max(jump, was - cnt(s.board, 1 - my)); if (i >= (g.book || 0)) mine++; }
+      kings = Math.max(kings, s.board.filter(x => x === king).length);
+    });
+    const x = { took: b0 - cnt(s.board, 1 - my), lost: a0 - cnt(s.board, my), kings, jump };
+    if (st.result) x.end = st.result.reason;
+    return { players: 2, seat: st.start.turn === my ? 1 : 2, rounds: mine, variant: variantName(st), x };
+  }
+
   /** A finished game -> Profile.recordResult input, or null if it isn't counted (guided game).
    *  g = { st, mode: 'computer' | 'two' | 'online', level (1-5), my, helped, guided, daily } */
   function profileResult(g) {
@@ -84,5 +110,5 @@
     return { mode, level: mode === 'computer' ? LEVEL_IDS[g.level] : null, won: false, draw: false, daily: !!g.daily, extra: { quit: true, variant: g.st.variant } };
   }
 
-  return { levelRatings, LEVEL_IDS, ACHIEVEMENTS, dailySetup, gameFacts, profileResult, quitResult };
+  return { levelRatings, LEVEL_IDS, ACHIEVEMENTS, LOG, variantName, details, dailySetup, gameFacts, profileResult, quitResult };
 });

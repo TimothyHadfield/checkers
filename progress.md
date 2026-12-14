@@ -11,6 +11,7 @@ learn from a coach, review, puzzles and a position editor. Waiting for Tim's loo
 ## Status
 | Area | State |
 |---|---|
+| Game log + challenge games (2026-12-14, app v17) | Shared kit game-profile 2.0. `PK.LOG` + `PK.details` (profile-ck.js) give each record: pieces taken / lost, most kings, longest jump, how it ended. Challenge switch on the setup and online forms; undo, Hint and coach are off in one; quitting = loss. `logStart()` / `coachIs()` in app.js. Test: `node tests/challenge-ui.mjs <url> [shots]`. Online challenge games not tried on real Firebase. |
 | Rules: American, International 10×10, Russian, Brazilian, Casual (jumps optional) | Done. Perft matches published counts (American to depth 10, International to depth 9). |
 | Draw rules (repetition, king-move limits, FMJD 16/5-move, CBJD, Russian 2.1.9.1) | Done, applied automatically |
 | Engine (Web Worker, PVS alpha-beta, iterative deepening, TT, quiescence, endgame knowledge) | Done; ~12 plies in 3 s on a laptop (American) |

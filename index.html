@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Checkers Lab">
 <link rel="stylesheet" href="css/table.css?v=2">
-<link rel="stylesheet" href="css/profile.css?v=11">
+<link rel="stylesheet" href="css/profile.css?v=12">
 <link rel="stylesheet" href="css/coach.css?v=13">
 <style>
   :root {
@@ -282,7 +282,8 @@
   }
   /* short or narrow phones (iPhone SE / mini): the setup scrolls inside its own area, never under the tab bar */
   .setup { overflow-y: auto; overscroll-behavior: contain; }
-  @media (max-width: 899px) and (max-height: 620px) { .setup .hero, .setup .vblurb { display: none; } .setup { gap: 5px; } .setup .panel { padding: 8px 12px; gap: 4px; } }
+  @media (max-width: 899px) and (max-height: 700px) { .setup .vblurb { display: none; } .setup .panel { padding-top: 9px; padding-bottom: 9px; } }
+@media (max-width: 899px) and (max-height: 620px) { .setup .hero, .setup .vblurb { display: none; } .setup { gap: 5px; } .setup .panel { padding: 8px 12px; gap: 4px; } }
   /* short phones: My stats / Daily move up into the Rules row instead of disappearing with the title */
   .shortonly { display: none; }
   @media (max-width: 899px) and (max-height: 620px) { .shortonly { display: flex; gap: 6px; } .shortonly .btn.small { min-height: 32px; padding: 0 8px; font-size: 12.5px; gap: 5px; } .shortonly .pf-open svg { width: 20px; height: 20px; } }
@@ -416,11 +417,11 @@
 <script src="js/fx.js?v=4"></script>
 <script src="js/table.js?v=2"></script>
 <script src="js/sfx.js?v=3"></script>
-<script src="js/profile.js?v=11"></script>
+<script src="js/profile.js?v=12"></script>
 <script src="js/coach.js?v=13"></script>
-<script src="js/profile-ck.js?v=1"></script>
+<script src="js/profile-ck.js?v=2"></script>
 <script src="js/coach-ck.js?v=2"></script>
-<script src="js/pwa.js?v=14" data-version="18"></script>
-<script src="js/app.js?v=16"></script>
+<script src="js/pwa.js?v=14" data-version="19"></script>
+<script src="js/app.js?v=17"></script>
 </body>
 </html>
