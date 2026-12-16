@@ -7,7 +7,7 @@
   let tour = null; // the guided first game (js/coach-ck.js + shared js/coach.js)
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const BUILD = '2026-10-28.12';
+  const BUILD = '2026-12-16.13';
 
   // ================================================================== sounds + effects (js/fx.js, all switchable in Settings)
   const FX = window.FX, SFX = window.CkSfx;
@@ -1000,7 +1000,7 @@
   // ---------------------------------------------------------------- online
   function loadOnline() {
     if (net.room) return Promise.resolve(net.room);
-    return import(new URL('js/online.js?v=a3d0418b', location.href).href).then(mod => {
+    return import(new URL('js/online.js?v=9e5f984d', location.href).href).then(mod => {
       if (net.room) return net.room;
       net.room = mod.createOnline({ game: OG.game, gameId: 'checkers', botDelayMs: 500 });
       net.room.on('change', onNet);
@@ -1008,6 +1008,10 @@
       return net.room;
     });
   }
+  // "Find players": lists waiting rooms; one tap types the code and presses Join.
+  import(new URL('js/online.js?v=9e5f984d', location.href).href).then(mod => {
+    mod.findPlayers({ online: () => loadOnline(), code: '#on-code', join: '[data-on="join"]', create: '[data-on="create"]' });
+  }).catch(() => {});
   function onNet(snap) {
     const prev = net.snap;
     let post = () => {}, turnFx = () => {};
@@ -1085,8 +1089,8 @@
     if (nameEl) { store.settings.name = nameEl.value.trim().slice(0, 20); save(); }
     const name = store.settings.name || 'Player';
     const codeEl = $('#on-code');
-    const code = codeEl ? codeEl.value.replace(/[^a-z]/gi, '').toUpperCase() : '';
-    if (k === 'join' && code.length !== 5) { toast('Room codes have 5 letters'); return; }
+    const code = codeEl ? codeEl.value.replace(/[^a-z0-9]/gi, '').toUpperCase() : '';
+    if (k === 'join' && !/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { toast('Type the room code'); return; }
     if (net.connecting) return;
     net.connecting = true; renderPlay();
     let r;
