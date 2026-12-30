@@ -7,7 +7,7 @@
   let tour = null; // the guided first game (js/coach-ck.js + shared js/coach.js)
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const BUILD = '2026-12-16.13';
+  const BUILD = '2026-12-30.14';
 
   // ================================================================== sounds + effects (js/fx.js, all switchable in Settings)
   const FX = window.FX, SFX = window.CkSfx;
@@ -682,7 +682,8 @@
     void s;
     return out.join(' ');
   }
-  const gameKey = c => (c.mode === 'online' ? 'on:' + (net.snap && net.snap.code) : 'loc:' + (store.game && store.game.started));
+  // online: the match id, not the room code (codes 10-99 come back: a second game on one was never counted)
+  const gameKey = c => (c.mode === 'online' ? 'on:' + (net.snap && (net.snap.matchId || net.snap.code)) : 'loc:' + (store.game && store.game.started));
   function boardFor(c, flip) {
     const st = c.st;
     const legal = canIAct(c) ? R.legal(st) : [];
@@ -998,10 +999,12 @@
   }
 
   // ---------------------------------------------------------------- online
+  const onlineMod = () => import(new URL('js/online.js?v=c3c49b24', location.href).href);
   function loadOnline() {
     if (net.room) return Promise.resolve(net.room);
-    return import(new URL('js/online.js?v=9e5f984d', location.href).href).then(mod => {
+    return onlineMod().then(mod => {
       if (net.room) return net.room;
+      net.mod = mod;
       net.room = mod.createOnline({ game: OG.game, gameId: 'checkers', botDelayMs: 500 });
       net.room.on('change', onNet);
       net.room.on('error', msg => { net.busy = false; toast(String(msg)); if (ui.tab === 'play') renderPlay(); });
@@ -1009,7 +1012,7 @@
     });
   }
   // "Find players": lists waiting rooms; one tap types the code and presses Join.
-  import(new URL('js/online.js?v=9e5f984d', location.href).href).then(mod => {
+  onlineMod().then(mod => {
     mod.findPlayers({ online: () => loadOnline(), code: '#on-code', join: '[data-on="join"]', create: '[data-on="create"]' });
   }).catch(() => {});
   function onNet(snap) {
@@ -1029,7 +1032,7 @@
       net.busy = false;
       if (P && !st.result && snap.mySeat >= 0) {
         const my = OG.sideOf(snap.pub, snap.mySeat), opp = snap.seats[1 - snap.mySeat];
-        P.begin({ slot: 'online', key: snap.code, mode: 'online', players: 2, seat: st.start.turn === my ? 1 : 2, variant: PK.variantName(st), opp: opp && opp.kind === 'computer' ? [PK.LEVEL_IDS[(snap.options || {}).level || 4]] : null });
+        P.begin({ slot: 'online', key: snap.matchId || snap.code, mode: 'online', players: 2, seat: st.start.turn === my ? 1 : 2, variant: PK.variantName(st), opp: opp && opp.kind === 'computer' ? [PK.LEVEL_IDS[(snap.options || {}).level || 4]] : null });
       }
       if (snap.status === 'finished' && !ui.onlineSaved) {
         ui.onlineSaved = true;
@@ -1063,10 +1066,31 @@
     const r = net.room;
     store.online = false; ui.online = false; save();
     net.snap = null; ui.onlineAnal = null; ui.onlineSaved = false;
-    if (r) r.leave().catch(() => {});
+    const gone = r ? r.leave().catch(() => {}) : Promise.resolve();
     if (P) P.abandon('online'); // nothing open any more = nothing happens
     if (layerOn() && history.state.layer === 'online') popQuiet();
     renderPlay();
+    return gone;
+  }
+  /** The page was opened from a friend's invite link: into that room (or say why not). */
+  function acceptInvite(inv) {
+    const s = net.snap, g = store.game;
+    showTab('play', false);
+    if (s && s.code === inv.code && s.createdAt === inv.made) return; // already in it
+    if (s && (s.status === 'playing' || s.status === 'lobby')) { toast('Leave this room first, then open the invite again.'); return; }
+    const go = async () => {
+      if (s) await leaveOnline();
+      if (g) { abandonGame(); store.game = null; ui.gen++; ui.thinking = false; }
+      ui.online = true; pushLayer('online'); save(); net.invite = inv; renderPlay();
+      $('#on-code').value = inv.code;
+      if (store.settings.name) onlineBtn('join');
+      else { toast('Type your name, then tap Join.'); $('#on-name').focus({ preventScroll: true }); }
+    };
+    const open = P && P.openGame();
+    if (open && open.c) P.confirmQuit('g', { title: 'Join your friend’s game?', ok: 'Join' }).then(yes => { if (yes) go(); });
+    else if (g && !g.st.result && (quitPending() || g.daily || g.st.moves.length > (g.book || 0)))
+      confirmBox(quitPending() ? 'Join your friend’s game? The game on the table counts as a loss.' : 'Quit this game and join your friend?', 'Join', go);
+    else go();
   }
   async function onlineBtn(k) {
     if (k === 'open') { ui.online = true; pushLayer('online'); renderPlay(); loadOnline().catch(() => toast('Online play couldn’t load. Check your internet.')); return; }
@@ -1076,6 +1100,7 @@
       if (layerOn() && history.state.layer === 'online') popQuiet();
       return;
     }
+    if (k === 'invite') { net.mod.shareInvite(net.snap, 'Checkers', $('[data-on="invite"]')); return; }
     if (k === 'start') {
       if (net.connecting) return;
       net.connecting = true; renderPlay();
@@ -1092,6 +1117,8 @@
     const code = codeEl ? codeEl.value.replace(/[^a-z0-9]/gi, '').toUpperCase() : '';
     if (k === 'join' && !/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { toast('Type the room code'); return; }
     if (net.connecting) return;
+    const made = k === 'join' && net.invite && net.invite.code === code ? net.invite.made : 0;
+    net.invite = null; // one try: a code typed by hand afterwards means whatever room has it now
     net.connecting = true; renderPlay();
     let r;
     try {
@@ -1101,7 +1128,7 @@
         const s = store.settings;
         const swap = s.side === 'second' ? 1 : s.side === 'random' ? (Math.random() < 0.5 ? 1 : 0) : 0;
         r = await room.createRoom({ name, seats: ['human', 'empty'], options: { variant: s.variant, swap, level: Math.min(s.level, 4) } });
-      } else r = await room.joinRoom(code, name);
+      } else r = await room.joinRoom(code, name, { made });
     } catch (e) { r = { ok: false, message: 'Online play couldn’t load. Check your internet.' }; }
     net.connecting = false;
     if (r.ok) { store.online = true; save(); } else toast(r.message);
@@ -1124,7 +1151,7 @@
           '<button class="btn small ghost" data-seat="' + i + '" data-kind="empty">' + (x.kind === 'human' ? 'Remove' : 'Open') + '</button>';
         return '<div class="seatrow">' + disc(variant, side) + '<span class="grow">' + who + ' <span class="muted small">· ' + esc(sideName(variant, side)) + '</span></span>' + b + '</div>';
       }).join('');
-      body = '<div class="panel" style="align-items:center;gap:4px"><span class="label">Room code</span><div class="code-big">' + esc(s.code) + '</div>' +
+      body = '<div class="panel" style="align-items:center;gap:4px"><span class="label">Room code</span><div class="code-big">' + esc(s.code) + '</div><button class="btn" data-on="invite">Invite</button>' +
         '<p class="muted small" style="margin:0;text-align:center">Friends open this site, tap Play online and type the code.</p></div>' +
         '<div class="panel"><span class="label">' + esc(V(variant).long) + '</span><div class="seats">' + seats + '</div>' +
         (s.isHost ? '<button class="btn primary" data-on="start" style="width:100%"' + (net.connecting ? ' disabled' : '') + '>' + (net.connecting ? 'Starting…' : 'Start') + '</button>' +
@@ -1752,6 +1779,7 @@
     ui.shared = gameFromLink(location.hash.slice(3));
     try { history.replaceState({ tab: 'review' }, '', '#review'); } catch (e) { /* file:// */ }
   }
+  const invited = /[?&]join=/.test(location.search);
   const first = (location.hash || '').slice(1);
   try { history.replaceState({ tab: first || 'play' }, '', location.hash || '#play'); } catch (e) { /* file:// */ }
   showTab(first || 'play', false);
@@ -1760,20 +1788,22 @@
   if (store.game && !store.game.st.result) afterChange();
   if (tour) {
     if (store.game && store.game.guided && !store.game.st.result) tour.resume(); // carry on after a reload
-    else if (!store.game && !store.last && !store.online && P && !P.stats().games && !tour.seen() && (first || 'play') === 'play')
+    else if (!invited && !store.game && !store.last && !store.online && P &&!P.stats().games && !tour.seen() && (first || 'play') === 'play')
       COACH.offer({ id: 'ck-first', title: 'New to checkers?', text: 'A guided first game against the Beginner computer, one step at a time.', yes: 'Teach me', no: 'No thanks', onYes: () => startGuided(), place: 'auto', avoid: ['[data-start]'] });
   }
   const roomKept = () => { let k = null; try { k = localStorage.getItem('online.checkers'); } catch (e) { /* blocked */ } if (P) P.settle(!!k, 'online'); };
   if (!store.online) roomKept();
+  let resumed = Promise.resolve();
   if (store.online) {
     ui.online = true; net.connecting = true; renderPlay();
-    loadOnline().then(r => r.resume()).then(ok => {
+    resumed = loadOnline().then(r => r.resume()).then(ok => {
       net.connecting = false;
       if (!ok) { store.online = false; ui.online = false; save(); }
       roomKept();
       renderPlay();
     }).catch(() => { net.connecting = false; store.online = false; ui.online = false; save(); renderPlay(); });
   }
+  if (invited) resumed.then(onlineMod).then(mod => { const inv = mod.readInvite(); if (inv) acceptInvite(inv); }).catch(() => toast('Online play couldn’t load. Check your internet.'));
   // ================================================================== home-screen app (js/pwa.js, shared _pwa kit)
   // A new build may reload the page by itself only when nothing would be lost: no online room, no sheet or
   // confirm box, nothing moving or thinking, no text field in use, and either Settings is open or the Play
