@@ -7,7 +7,7 @@
   let tour = null; // the guided first game (js/coach-ck.js + shared js/coach.js)
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const BUILD = '2026-12-30.19';
+  const BUILD = '2026-12-30.20';
 
   // ================================================================== sounds + effects (js/fx.js, all switchable in Settings)
   const FX = window.FX, SFX = window.CkSfx;
@@ -455,7 +455,7 @@
     const sides = [['first', v.sides[0], 'moves first'], ['second', v.sides[1], ''], ['random', 'Random', '']];
     const two = s.mode === 'two';
     vPlay.innerHTML = '<div class="setup two">' +
-      '<div class="hero"><img src="icon.svg" alt=""><div class="grow" style="min-width:0"><h1>Checkers Lab</h1><p>Every common rule set, a measured computer and a coach.</p></div>' +
+      '<div class="hero"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><div class="grow" style="min-width:0"><h1>Checkers Lab</h1><p>Every common rule set, a measured computer and a coach.</p></div>' +
       meBtns + '</div>' +
       '<div class="panel"><div class="row"><span class="label grow">Rules</span><span class="shortonly">' + meBtns + '</span>' + qBtn('American checkers is the US and UK game. International (10×10), Russian and Brazilian are the draughts played in most of the world. Casual is the kitchen-table version where jumping is optional. More rules: Pool, Italian, Spanish and a kings-fly house rule. The full rules of each are in Settings.') + '</div>' +
       '<div class="vgrid">' + R.MAIN_IDS.map(vbtn).join('') + moreBtn + '</div><p class="vblurb">' + esc(v.blurb) + (ballotOn(s.variant) ? ' 3-move ballot on.' : '') + '</p></div>' +
@@ -549,7 +549,7 @@
     const toMove = !st.result && (st.offer >= 0 ? 1 - st.offer : st.turn) === side;
     const caps = pileHTML(st.variant, 1 - side, lostOther, 'cap' + side);
     const won = st.result && st.result.winner === side && finaleOn(c);
-    return '<div class="pl' + (toMove ? ' turn' : '') + (won ? ' won' : '') + (c.away[side] ? ' away' : '') + '" data-side="' + side + '">' + disc(st.variant, side) +
+    return '<div class="pl' + (toMove ? ' turn' : '') + (won ? ' won' : '') + (c.away[side] ? ' away' : '') + '" data-side="' + side + '">' + (side === bottomSide(c) ? '' : '<a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a>') + disc(st.variant, side) +
       '<span class="nm">' + esc(c.names[side]) + '</span><span class="sub">' + (m.men + m.kings) + ' left' + (m.kings ? ' · ' + m.kings + ' king' + (m.kings > 1 ? 's' : '') : '') + (c.away[side] ? ' · away' : '') + '</span>' +
       '<span class="cap pile">' + caps + (lostOther ? '<b>' + lostOther + '</b>' : '') + '</span></div>';
   }

@@ -350,6 +350,12 @@
   @media (max-width: 380px) { .hero .btn.small { padding: 0 8px; font-size: 12.5px; } .hero h1 { font-size: 19px; } }
   /* Review: Share (a finished game as a link) / Close (a shared game) at the right end of the accuracy row */
   .acc [data-rv="share"], .acc [data-rv="unshare"] { margin-left: auto; align-self: center; }
+/* the game's icon at the top left: opens the menu of all games (on a laptop the menu on the edge has it) */
+.hub { position: relative; flex: none; display: block; width: 26px; height: 26px; }
+:not(.hero) > .hub img { display: block; width: 26px; height: 26px; border-radius: 6px; }
+.hub::after { content: ""; position: absolute; inset: -8px -10px -8px -8px; }
+.hero .hub { width: auto; height: auto; } .hero .hub img, .hero .hub svg { display: block; }
+@media (min-width: 900px) { :not(.hero) > .hub { display: none; } }
 </style>
 </head>
 <body>
@@ -421,7 +427,7 @@
 <script src="js/coach.js?v=13"></script>
 <script src="js/profile-ck.js?v=2"></script>
 <script src="js/coach-ck.js?v=2"></script>
-<script src="js/pwa.js?v=16" data-version="28"></script>
-<script src="js/app.js?v=24"></script>
+<script src="js/pwa.js?v=17" data-version="29"></script>
+<script src="js/app.js?v=25"></script>
 </body>
 </html>
