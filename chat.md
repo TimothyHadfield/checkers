@@ -68,3 +68,8 @@
 - **Built:** engine.js `search2` + tuned evaluation (`TUNED`), `levels.js` Expert = 400k nodes strong (+ `oldOpts`, `STRONG_RULES`), `tests/arena.mjs`, `tests/baseline-ai.js` (frozen), `tests/strength.test.js` (4 of 6 failed on the old build), `tools/texel-games.js`, `tools/texel-tune.js`, `docs/ai-strength.md`. Casual bug: quiet leaves returned "at most alpha", every move scored as a forced win; fixed, 40 Casual puzzles regenerated (sampled answers were 1.5–4 men worse than the best move).
 - **Verified:** arena new vs old Expert: full budget 73.7% / 38 games (22-12-4, 63.4–83.9%), ×0.25 77.4% / 62 games (70.5–84.4%); old vs old 56.7% (even). CPU per decision 1,504 ms vs old 1,484 ms. Node suite (see progress); page: WebKit 393×659 and 1440×900, Expert game, 11 moves each, computer answered every time, no console errors.
 - **Open:** tune the other rule sets; Expert 3v5/1v5 table rows not re-measured; see docs/ai-strength.md §5.
+
+## 2026-12-30 — friend ratings, slices 1 and 2 (builder)
+- **Asked:** Tim: "proceede with your recommended picks of improvements" (play friends online, with ratings, records against each other and invites). Plan: `_profile/docs/friends-elo-plan.md`, phase 4.
+- **Built:** kit 2.1.1; online games logged by match id (a second game on a repeated room code is no longer lost); Invite button in the lobby.
+- **Verified:** node suite 71/71; `_online/test/invite.browsers.mjs` two WebKit browsers, two games on code 42: passes, old build fails.
