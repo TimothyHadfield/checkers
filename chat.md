@@ -73,3 +73,7 @@
 - **Asked:** Tim: "proceede with your recommended picks of improvements" (play friends online, with ratings, records against each other and invites). Plan: `_profile/docs/friends-elo-plan.md`, phase 4.
 - **Built:** kit 2.1.1; online games logged by match id (a second game on a repeated room code is no longer lost); Invite button in the lobby.
 - **Verified:** node suite 71/71; `_online/test/invite.browsers.mjs` two WebKit browsers, two games on code 42: passes, old build fails.
+
+## 2026-12-30 — friend ratings, slice 5 (builder)
+- **Built:** kit 2.4.0. An online game between two signed-in friends shows "You 1–0 Sam · Rating 1220 (+20)" on the end card; while it is on: "Rated" mark, no eval bar or coach, no computer takes an away seat, leaving asks first and is a loss (also resigning, as before). Rated = American only; the other rule sets count head-to-head.
+- **Verified:** node suite 71/71; two real browsers against the emulators with `_online/test/match.browsers.mjs checkers` (old build shows nothing).

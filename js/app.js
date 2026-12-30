@@ -7,7 +7,7 @@
   let tour = null; // the guided first game (js/coach-ck.js + shared js/coach.js)
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const BUILD = '2026-12-30.14';
+  const BUILD = '2026-12-30.15';
 
   // ================================================================== sounds + effects (js/fx.js, all switchable in Settings)
   const FX = window.FX, SFX = window.CkSfx;
@@ -977,7 +977,7 @@
         });
       } else if (k === 'new') {
         const slot = c.mode === 'online' ? 'online' : 'g', open = P && P.openGame(slot);
-        if (open && open.c) P.confirmQuit(slot).then(yes => { if (yes) gameAction('new'); });
+        if ((open && open.c) || (slot === 'online' && P && P.match.leaving())) P.confirmQuit(slot).then(yes => { if (yes) gameAction('new'); });
         else if (c.mode === 'online') confirmBox('Leave this room? A computer takes your seat.', 'Leave', leaveOnline);
         else if (over || !st.moves.length) gameAction('new');
         else confirmBox(quitPending() ? 'Quit this game and start again? It counts as a loss.' : 'Quit this game and start again?', 'Quit', () => gameAction('new'));
@@ -1022,7 +1022,7 @@
     const playing = snap.status === 'playing' || snap.status === 'finished';
     if (snap.status === 'closed' || snap.status === 'left') {
       store.online = false; save();
-      if (snap.status === 'closed') { toast('The room was closed'); if (P) P.cancel('online'); } // not your loss
+      if (snap.status === 'closed') { const m = matchLine(); if (m) ui.matchTold = P.match.state().id; toast('The room was closed' + (m ? '. ' + m : '')); if (P) P.cancel('online'); } // not your loss
       else if (P) P.abandon('online');
       net.snap = null; ui.onlineAnal = null;
     }
@@ -1034,6 +1034,7 @@
         const my = OG.sideOf(snap.pub, snap.mySeat), opp = snap.seats[1 - snap.mySeat];
         P.begin({ slot: 'online', key: snap.matchId || snap.code, mode: 'online', players: 2, seat: st.start.turn === my ? 1 : 2, variant: PK.variantName(st), opp: opp && opp.kind === 'computer' ? [PK.LEVEL_IDS[(snap.options || {}).level || 4]] : null });
       }
+      friendMatch(snap, st);
       if (snap.status === 'finished' && !ui.onlineSaved) {
         ui.onlineSaved = true;
         store.last = { st, mode: 'online', level: 0, my: snap.mySeat >= 0 ? OG.sideOf(snap.pub, snap.mySeat) : 0, anal: ui.onlineAnal || {}, started: Date.now() };
@@ -1062,8 +1063,33 @@
     turnFx();
     if (playing) afterChange();
   }
+  /** An online game between two people: signed-in friends keep a head-to-head record and a rating (Profile.match,
+   *  shared kit). Both pages say how it ended, also one that comes back to a finished game; it counts when they agree.
+   *  Only American checkers moves the rating. */
+  function friendMatch(snap, st) {
+    if (!P || !P.match || !snap.matchId || snap.mySeat < 0) return;
+    if (snap.seats.every(s => s.kind === 'human')) {
+      const them = snap.seats[1 - snap.mySeat], my = OG.sideOf(snap.pub, snap.mySeat);
+      net.friend = them.name;
+      P.match.open({ id: snap.matchId, seat: snap.mySeat, v: PK.variantName(st), std: st.variant === 'american', early: !st.result && st.moves.length < 5, away: !them.online });
+      if (st.result) P.match.finish(snap.matchId, st.result.winner == null ? 'd' : st.result.winner === my ? 'w' : 'l');
+    }
+    net.room.noTakeover(P.match.live()); // no computer finishes a game that counts
+  }
+  const matchLine = () => (P && P.match ? P.match.line(net.friend || '') : '');
+  /** The match began, was decided or turned out not to be one. */
+  function matchChanged() {
+    if (net.room) net.room.noTakeover(P.match.live());
+    const m = P.match.state(), c = cur(), st = net.snap && net.snap.pub && net.snap.pub.g;
+    // the friend left in the middle: say so once (a finished game shows it on its card)
+    if (m && m.res && !(st && st.result) && ui.matchTold !== m.id) { ui.matchTold = m.id; toast(matchLine()); }
+    if (!c || c.mode !== 'online') return;
+    if (ui.tab === 'play' && !ui.anim) renderPlay();
+    if (coachIs(c)) requestCoach(c);
+  }
   function leaveOnline() {
     const r = net.room;
+    if (P && P.match) P.match.close();
     store.online = false; ui.online = false; save();
     net.snap = null; ui.onlineAnal = null; ui.onlineSaved = false;
     const gone = r ? r.leave().catch(() => {}) : Promise.resolve();
@@ -1661,7 +1687,7 @@
       modes: { help: { name: 'Computer, with help' }, two: { name: '2 players' }, online: { name: 'Online' } },
       daily: { title: 'Daily game', onPlay: () => { P.closePanel(); startDaily(); } },
       draws: true, log: PK.LOG, name: store.settings.name || undefined,
-      onChange: what => { if ((what === 'result' || what === 'me' || what === 'import' || what === 'reset') && !store.game && ui.tab === 'play' && !ui.online) renderPlay(); },
+      onChange: what => { if (what === 'match') { matchChanged(); return; } if ((what === 'result' || what === 'me' || what === 'import' || what === 'reset') && !store.game && ui.tab === 'play' && !ui.online) renderPlay(); },
     });
   }
   function eloNote() {
@@ -1700,8 +1726,8 @@
     P.recordResult(Object.assign(res, { log: Object.assign(PK.details(store.game), { abort: true }) }));
     toast(store.game.daily ? 'Daily game left: counted as a loss' : 'Game left: counted as a loss');
   }
-  /** The coach is off in a challenge game (so are Hint and Undo). */
-  function coachIs(c) { return store.settings.coach && !(P && P.isChallenge(c.mode === 'online' ? 'online' : 'g')); }
+  /** The coach is off in a challenge game (so are Hint and Undo) and in an online game against a friend. */
+  function coachIs(c) { return store.settings.coach && !(P && (P.isChallenge(c.mode === 'online' ? 'online' : 'g') || (c.mode === 'online' && P.match.locked()))); }
   /** The game on the table, for the log; after a reload the same record carries on. */
   function logStart(fresh) {
     const g = store.game;
@@ -1720,7 +1746,8 @@
   }
   function endNote(c) {
     const g = store.game;
-    if (c.mode === 'online' || !g) return '';
+    if (c.mode === 'online') return '<span class="muted small" id="pmatch">' + esc(matchLine()) + '</span>';
+    if (!g) return '';
     let t = '';
     if (g.guided) t = 'Guided game: not counted';
     else if (g.elo) t = 'Elo ' + g.elo.before + ' → ' + g.elo.after + ' (' + (g.elo.change >= 0 ? '+' : '') + g.elo.change + ')';
