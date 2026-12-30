@@ -7,7 +7,7 @@
   let tour = null; // the guided first game (js/coach-ck.js + shared js/coach.js)
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const BUILD = '2026-12-30.20';
+  const BUILD = '2026-12-30.21';
 
   // ================================================================== sounds + effects (js/fx.js, all switchable in Settings)
   const FX = window.FX, SFX = window.CkSfx;
@@ -999,7 +999,7 @@
   }
 
   // ---------------------------------------------------------------- online
-  const onlineMod = () => import(new URL('js/online.js?v=7fa634ee', location.href).href);
+  const onlineMod = () => import(new URL('js/online.js?v=b68202f2', location.href).href);
   function loadOnline() {
     if (net.room) return Promise.resolve(net.room);
     return onlineMod().then(mod => {
