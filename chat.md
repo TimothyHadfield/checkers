@@ -76,4 +76,5 @@
 
 ## 2026-12-30 — friend ratings, slice 5 (builder)
 - **Built:** kit 2.4.0. An online game between two signed-in friends shows "You 1–0 Sam · Rating 1220 (+20)" on the end card; while it is on: "Rated" mark, no eval bar or coach, no computer takes an away seat, leaving asks first and is a loss (also resigning, as before). Rated = American only; the other rule sets count head-to-head.
+- **Also:** game-pwa 1.5.0 copied (no more false "new version" that could reload mid-game); the phone's Back closes My stats (profile kit 2.3).
 - **Verified:** node suite 71/71; two real browsers against the emulators with `_online/test/match.browsers.mjs checkers` (old build shows nothing).
