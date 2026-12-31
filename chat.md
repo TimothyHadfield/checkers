@@ -78,3 +78,9 @@
 - **Built:** kit 2.4.0. An online game between two signed-in friends shows "You 1–0 Sam · Rating 1220 (+20)" on the end card; while it is on: "Rated" mark, no eval bar or coach, no computer takes an away seat, leaving asks first and is a loss (also resigning, as before). Rated = American only; the other rule sets count head-to-head.
 - **Also:** game-pwa 1.5.0 copied (no more false "new version" that could reload mid-game); the phone's Back closes My stats (profile kit 2.3).
 - **Verified:** node suite 71/71; two real browsers against the emulators with `_online/test/match.browsers.mjs checkers` (old build shows nothing).
+
+## 2026-12-31 — kit pilot, build 32 (builder `kit-pilot`)
+- **Asked (manager, from the code review Tim ordered):** profile 2.5.2, online.js ff38d24e, fx 1.0.4 in three pilot games, proven in real browsers before going live.
+- **Built:** the kits; the table is kept through a reload with no internet; Back cancels a join; no empty message after leaving a join; a table just left can't come back on the screen.
+- **Verified:** `kit-browser-check.mjs`, WebKit and Chromium on the emulators: a finished game counts once (reload, second device), leaving and coming back, reload offline, a host who is away, old and new version in one room, an old 159-game record unchanged after the update, screenshots 393 and 1440. The live version failed the offline reload, the away host and the backup check. A forced last picture after leaving brings the table back without the new guard and not with it. Node tests 65/65.
+- **Found:** profile 2.4.3 could never back up two or more waiting months; fixed by the kit's owner in 2.5.2.

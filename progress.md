@@ -3,6 +3,7 @@
 ## START HERE
 Read this file, then `CLAUDE.md`, then `docs/rules-check.md`. Last updated: 2026-12-01 (stronger Expert; computer strength notes in `docs/ai-strength.md`).
 Live: https://timothyhadfield.github.io/checkers/ · Repo: https://github.com/TimothyHadfield/checkers
+2026-12-31 (build 32, kit pilot): profile 2.5.2, online.js ff38d24e, fx 1.0.4. A reload with no internet keeps the online table for the next try (`kitRoom()`); Back while joining cancels the join (`net.joining`); a table just left never comes back on the screen (`net.leaving`, read in `onNet`). Leaving with internet gives the seat up; the same seat comes back only if the goodbye was never read. Checks: `Code Projects/manager-data/briefs/kit-browser-check.mjs` (how to run: `kit-rollout-2026-12-31.md` beside it).
 2026-12-30 (branch `start-screen`, build 31): **the site opens on a picture card per rule set** (Tim: match "our new catan menu"). `js/start.js` + `css/start.css` are the same files in Ticket to Ride and Evolution: change them in all three. The pictures (`CkStartArt` in `js/start-art.js`) are this game's; the words are the ones the setup already had. A card opens the setup with those rules, "More rules" opens its old sheet, "Continue" is the game you left. `ui.cards` = the cards are showing: the computer waits. URLs: nothing = the cards, `#play` = straight in (a reload in the middle of a game keeps it); invites, shared games and an online room go straight in. Something new over a saved game (a card, online, Daily) asks first, because it counts as a loss (`freshStart`). Check: `node tests/start-ui.mjs [shotDir]`.
 
 ## Goal right now
@@ -57,7 +58,8 @@ Tim: "Once a game finishes, the user wants to be able to see how everything went
 - From the briefs: odds/numbers where the decision is made; computer players at measured strength; a study mode (points lost, hint, best move afterwards); a real-table companion; dark phone-first look with the Hub tokens; $0; no copyrighted art or rulebook text.
 
 ## Traps
-- **online.js cache stamp (2026-10-27):** every import of `js/online.js` uses `?v=9e5f984d`, the `_online` content stamp. After a re-copy: put the new stamp from `node ../_online/tools/stamp.mjs` there, bump the importing file's `?v=` (and pwa.js `data-version`), then `node ../_online/tools/stamp.mjs --check .` must say OK.
+- **Kit copies:** a kit's folder on this laptop can have Windows line endings, so `Copy-Item` gives other bytes than GitHub's. Copy with `node "Code Projects/manager-data/briefs/kit-copy.mjs" <this folder>`.
+- **online.js cache stamp:** every import of `js/online.js` uses the `_online` content stamp (`?v=ff38d24e` since 2026-12-31). After a re-copy: put the new stamp from `node ../_online/tools/stamp.mjs` there, bump the importing file's `?v=` (and pwa.js `data-version`), then `node ../_online/tools/stamp.mjs --check .` must say OK.
 - `js/online.js` is a copy of `../_online/online.js`: never edit here.
 - The engine has its own move generator; any rules change must go into both `rules.js` and `engine.js`, then run the perft tests.
 - Level strength depends on the engine: re-measure after any engine change (see CLAUDE.md).
@@ -101,7 +103,7 @@ Also fixed: Review said "No game yet" during a just-started game (now shows it, 
 Verified with a WebKit script (scratchpad `design/checkers/shots.mjs`, before/after screenshots at 393×659, 1280×800, SE): both bugs reproduced before, gone after; no overflow, no console errors.
 
 ## Sound, celebrations, animations (2026-10-20) — done
-`js/fx.js` = shared `_fx/fx.js` 1.0.3, copied unchanged (recopy when it changes; bump `?v=`). `js/sfx.js` = this game's event map + effects (node-tested in `tests/fx.test.js`). Settings tab → "Sound & effects" panel (`FX.renderSettings`, restyled in index.html `#fx-box` to the game's blue switches).
+`js/fx.js` = shared `_fx/fx.js` 1.0.4, copied unchanged (recopy when it changes; bump `?v=`). `js/sfx.js` = this game's event map + effects (node-tested in `tests/fx.test.js`). Settings tab → "Sound & effects" panel (`FX.renderSettings`, restyled in index.html `#fx-box` to the game's blue switches).
 | Event | Sound | Effect |
 |---|---|---|
 | Plain move (yours, computer, opponent, puzzle, analyze) | `slide` then `place` (wood) as it lands | existing slide |
@@ -147,6 +149,7 @@ Tim: "for a lot of the games the cards or board layout is too small to easily se
 Play tab was already fine (phone width-limited 343 px; laptop 602/702 px). `layout-test.mjs` failed 5/11 on the old build, passes 11/11 (WebKit + Chromium); Analyze set-up taps land on the right square sideways in both engines.
 
 ## NOT verified
+- Kits of 2026-12-31: checked in WebKit and Chromium on the emulators only, not on a real iPhone or the live database.
 - Real-table look on Tim's iPhone; no 3-D camera tilt (taps map by screen rect, a tilt would mis-map them).
 - On Tim's real iPhone (only Safari's engine at iPhone size, headless). Sounds never heard by a person (headless WebKit on Windows has no Web Audio; Chromium counted 7 real plays).
 - Sounds/effects in a browser: only the play tab vs computer (error, double jump, crown, win) was driven; puzzles, analyze, online turn chime and draw sound are covered by node tests / code reading only.
