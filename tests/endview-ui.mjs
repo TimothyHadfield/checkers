@@ -57,7 +57,7 @@ for (const [label, engine, vp] of [['phone 393x659', 'webkit', { width: 393, hei
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(url + '#play', { waitUntil: 'load' });
   await page.waitForFunction(() => !!window.CkRules && !!window.CkApp);
   const plies = await page.evaluate(FINISH);
   await page.reload({ waitUntil: 'load' });

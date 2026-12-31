@@ -3,7 +3,11 @@ import { check } from '../../_profile/tools/challenge-check.mjs';
 const menu = async (p) => { await p.click('[data-act="menu"]'); await p.waitForTimeout(200); await p.click('[data-m="new"]'); await p.waitForTimeout(200); };
 await check({
   game: 'checkers', url: process.argv[2], out: process.argv[3],
-  ready: async (p) => { const no = p.getByText('No thanks', { exact: true }); if (await no.isVisible().catch(() => false)) await no.click(); await p.waitForTimeout(150); },
+  ready: async (p) => { const no = p.getByText('No thanks', { exact: true }); if (await no.isVisible().catch(() => false)) await no.click();
+    // the first screen: on with the saved game, else the American card
+    const go = p.locator('[data-st-go]:visible'), card = p.locator('[data-st-card="american"]:visible');
+    if (await go.count()) await go.click(); else if (await card.count()) await card.click();
+    await p.waitForTimeout(150); },
   setup: async (p) => { await p.click('[data-set="level"] [data-v="1"]'); await p.click('[data-set="side"] [data-v="first"]'); },
   start: (p) => p.click('[data-start]'),
   off: (p) => p.evaluate(() => document.querySelector('[data-act="undo"]').disabled && document.querySelector('[data-act="hint"]').disabled && !document.querySelector('.evalbar:not(.off)')),

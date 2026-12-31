@@ -29,6 +29,7 @@ for (const [engine, viewport] of [['webkit', { width: 393, height: 659 }], ['chr
     const see = () => p.evaluate(() => ({ at: location.pathname, ask: (document.querySelector('.pf-ask') || {}).innerText || '', stats: !!document.querySelector('.pf-panel'), menu: !!document.querySelector('#sheet'), game: !!CkApp.cur(), setup: !!document.querySelector('[data-start]') }));
     const back = async () => { await p.goBack({ timeout: 3000, waitUntil: 'commit' }).catch(() => {}); await p.waitForTimeout(300); return see(); };
     const menu = async k => { await p.click('[data-act="menu"]'); await p.waitForTimeout(200); await p.click(`[data-m="${k}"]`); await p.waitForTimeout(500); return see(); };
+    await p.click('[data-st-card="american"]'); // the first screen: the rules, then the setup
     await p.click('[data-set="level"] [data-v="1"]'); await p.click('[data-set="side"] [data-v="first"]');
     await p.evaluate(() => { if (!Profile.challengeOn()) Profile.setChallenge(true); });
     await p.click('[data-start]'); await p.waitForTimeout(300);

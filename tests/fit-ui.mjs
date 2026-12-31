@@ -94,7 +94,7 @@ for (const [label, engine, vp, touch] of SIZES) {
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.goto(url, { waitUntil: 'load' });
+    await page.goto(url + '#play', { waitUntil: 'load' });
     await page.waitForFunction(() => !!window.CkRules && !!window.CkApp);
     const made = await page.evaluate(BUILD, [variant, caps, minPly]);
     await page.reload({ waitUntil: 'load' });

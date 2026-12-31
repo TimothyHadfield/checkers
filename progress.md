@@ -3,6 +3,7 @@
 ## START HERE
 Read this file, then `CLAUDE.md`, then `docs/rules-check.md`. Last updated: 2026-12-01 (stronger Expert; computer strength notes in `docs/ai-strength.md`).
 Live: https://timothyhadfield.github.io/checkers/ · Repo: https://github.com/TimothyHadfield/checkers
+2026-12-30 (branch `start-screen`, build 31): **the site opens on a picture card per rule set** (Tim: match "our new catan menu"). `js/start.js` + `css/start.css` are the same files in Ticket to Ride and Evolution: change them in all three. The pictures (`CkStartArt` in `js/start-art.js`) are this game's; the words are the ones the setup already had. A card opens the setup with those rules, "More rules" opens its old sheet, "Continue" is the game you left. `ui.cards` = the cards are showing: the computer waits. URLs: nothing = the cards, `#play` = straight in (a reload in the middle of a game keeps it); invites, shared games and an online room go straight in. Something new over a saved game (a card, online, Daily) asks first, because it counts as a loss (`freshStart`). Check: `node tests/start-ui.mjs [shotDir]`.
 
 ## Goal right now
 First version done: play every common rule set against measured computers, friends on one phone, or online;
