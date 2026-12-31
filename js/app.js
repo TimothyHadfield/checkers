@@ -1056,6 +1056,7 @@
     mod.findPlayers({ online: () => loadOnline(), code: '#on-code', join: '[data-on="join"]', create: '[data-on="create"]' });
   }).catch(() => {});
   function onNet(snap) {
+    if (net.leaving && snap.code === net.leaving && snap.status !== 'closed' && snap.status !== 'left') return;   // a last picture of the table I just left
     const prev = net.snap;
     let post = () => {}, turnFx = () => {};
     net.snap = snap;
@@ -1128,11 +1129,11 @@
     if (coachIs(c)) requestCoach(c);
   }
   function leaveOnline() {
-    const r = net.room;
+    const r = net.room, code = net.leaving = (net.snap && net.snap.code) || null;
     if (P && P.match) P.match.close();
     store.online = false; ui.online = false; save();
     net.snap = null; ui.onlineAnal = null; ui.onlineSaved = false;
-    const gone = r ? r.leave().catch(() => {}) : Promise.resolve();
+    const gone = (r ? r.leave().catch(() => {}) : Promise.resolve()).then(() => { if (net.leaving === code) net.leaving = null; });
     if (P) P.abandon('online'); // nothing open any more = nothing happens
     if (layerOn() && history.state.layer === 'online') popQuiet(home);
     renderPlay();
