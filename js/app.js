@@ -360,7 +360,7 @@
     const sh = $('#sheet');
     const tab = s.tab || (location.hash || '#play').slice(1), cards = e.state ? !!s.cards : !location.hash;
     if (boxes.length || sh) { boxes.forEach(b => b.remove()); closeSheet(); if (tab === ui.tab) return; }
-    if (ui.online && !store.online && tab === ui.tab) { ui.online = false; ui.cards = cards; renderPlay(); return; }
+    if (ui.online && !store.online && tab === ui.tab) { if (net.joining) leaveOnline(); ui.online = false; ui.cards = cards; renderPlay(); return; }
     showTab(tab, false, cards);
   });
   document.addEventListener('click', e => {
@@ -1164,6 +1164,7 @@
     if (k === 'open') { ui.online = true; ui.cards = false; pushLayer('online'); renderPlay(); loadOnline().catch(() => toast('Online play couldn’t load. Check your internet.')); return; }
     if (k === 'back') {
       if (net.snap && net.snap.status === 'lobby') { confirmBox('Leave this room?', 'Leave', leaveOnline); return; }
+      if (net.joining) { leaveOnline(); return; }   // still asking the host: stop asking
       ui.online = false;
       if (layerOn() && history.state.layer === 'online') popQuiet(home); else renderPlay();
       return;
@@ -1196,10 +1197,10 @@
         const s = store.settings;
         const swap = s.side === 'second' ? 1 : s.side === 'random' ? (Math.random() < 0.5 ? 1 : 0) : 0;
         r = await room.createRoom({ name, seats: ['human', 'empty'], options: { variant: s.variant, swap, level: Math.min(s.level, 4) } });
-      } else r = await room.joinRoom(code, name, { made });
+      } else { net.joining = true; r = await room.joinRoom(code, name, { made }); }
     } catch (e) { r = { ok: false, message: 'Online play couldn’t load. Check your internet.' }; }
-    net.connecting = false;
-    if (r.ok) { store.online = true; save(); } else toast(r.message);
+    net.connecting = net.joining = false;
+    if (r.ok) { store.online = true; save(); } else if (!r.left) toast(r.message);   // left = went away before the host answered
     renderPlay();
   }
   function renderOnline() {
@@ -1849,6 +1850,8 @@
     try { history.replaceState({ tab: 'review' }, '', '#review'); } catch (e) { /* file:// */ }
   }
   const invited = /[?&]join=/.test(location.search);
+  const kitRoom = () => { try { return !!localStorage.getItem('online.checkers'); } catch (e) { return false; } };
+  if (kitRoom()) store.online = true;   // a reload without internet dropped our own mark, but the kit kept the room: try it again
   const first = (location.hash || '').slice(1);
   // opening the site shows the cards, with Continue for the game you left; a link (#play, a section, an invite, a shared
   // game) and an online room go straight in
@@ -1863,7 +1866,7 @@
     else if (!invited && !store.game && !store.last && !store.online && P &&!P.stats().games && !tour.seen() && (first || 'play') === 'play')
       COACH.offer({ id: 'ck-first', title: 'New to checkers?', text: 'A guided first game against the Beginner computer, one step at a time.', yes: 'Teach me', no: 'No thanks', onYes: () => startGuided(), place: 'auto', avoid: ['[data-start]', '.st-tx'] });
   }
-  const roomKept = () => { let k = null; try { k = localStorage.getItem('online.checkers'); } catch (e) { /* blocked */ } if (P) P.settle(!!k, 'online'); };
+  const roomKept = () => { if (P) P.settle(kitRoom(), 'online'); };
   if (!store.online) roomKept();
   let resumed = Promise.resolve();
   if (store.online) {
@@ -1877,7 +1880,7 @@
     resumed = loadOnline().then(r => r.resume()).then(ok => {
       net.connecting = false;
       roomKept();
-      if (ok) renderPlay(); else gone();
+      if (ok) { save(); renderPlay(); } else gone();
     }).catch(() => { net.connecting = false; gone(); });
   }
   if (invited) resumed.then(onlineMod).then(mod => { const inv = mod.readInvite(); if (inv) acceptInvite(inv); }).catch(() => toast('Online play couldn’t load. Check your internet.'));
