@@ -77,7 +77,7 @@
       if (o.plain) return out(r.move, 'plain');
       const after = m => R.act(Object.assign({}, st, { offer: -1 }), me, { path: m.path });
       const isDraw = s => !!s.result && s.result.winner === null;
-      const all = ms.map(m => ({ m, next: after(m) })), mine = all.find(x => x.m === r.move), rest = all.filter(x => x !== mine);
+      const all = ms.map(m => ({ m, next: after(m) })), mine = all.find(x => R.samePath(x.m.path, r.move.path)), rest = all.filter(x => x !== mine);
       /** Worth of each of these moves for the side to move, from a short look at the position after it. */
       const look = list => {
         last = null;

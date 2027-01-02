@@ -7,7 +7,7 @@
   let tour = null; // the guided first game (js/coach-ck.js + shared js/coach.js)
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const BUILD = '2026-12-31.32';
+  const BUILD = '2027-01-02.36';
 
   // ================================================================== sounds + effects (js/fx.js, all switchable in Settings)
   const FX = window.FX, SFX = window.CkSfx;
@@ -99,6 +99,9 @@
     };
   }
   const ai = runner(false), coach = runner(false), deep = runner(true);
+  // the Expert in American checkers is its own program (js/expert.js), loaded when that level is picked
+  const X = window.CkExpert, wantsExpert = () => { const g = store.game, s = store.settings; return g && !g.st.result ? g.mode === 'computer' && L.isMarcher(g.level, g.st) : s.mode === 'computer' && L.isMarcher(s.level, s); };
+  const loadExpert = () => { if (wantsExpert()) X.load().catch(() => {}); };
 
   // ================================================================== small helpers
   const V = id => R.V(id);
@@ -567,7 +570,7 @@
     if (segb) {
       const key = segb.parentElement.dataset.set;
       store.settings[key] = key === 'level' ? Number(segb.dataset.v) : segb.dataset.v;
-      save(); renderPlay(); return;
+      save(); renderPlay(); loadExpert(); return;
     }
     if (t.closest('[data-more]')) { moreSheet(); return; }
     if (t.closest('[data-start]')) { startGame(); return; }
@@ -673,6 +676,7 @@
     const endBar = endView ? '<div class="offerbar endbar"><span class="grow">Game over · ' + esc(resultText(c).split(' · ')[0]) + '</span><button class="btn small primary" data-act="showresult">Show result</button></div>' : '';
     const offerMine = st.offer >= 0 && !st.result && (c.mode === 'two' || (c.mode === 'online' && net.snap.myTurn));
     const offer = offerMine ? '<div class="offerbar"><span class="grow">' + esc(sideName(st.variant, st.offer)) + ' offers a draw</span><button class="btn small" data-act="decline">Decline</button><button class="btn small primary" data-act="accept">Accept</button></div>' : '';
+    const stuck = ui.stuck === st && !st.result && c.mode === 'computer' ? '<div class="offerbar"><span class="grow">Expert could not load</span><button class="btn small" data-act="otherlevel">Other level</button><button class="btn small primary" data-act="tryagain">Try again</button></div>' : '';
     const acts = '<div class="acts">' +
       '<button class="btn" data-act="hint"' + (!coachOn || st.result || !canIAct(c) ? ' disabled' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint</button>' +
       (c.mode === 'online' ? '' : '<button class="btn" data-act="undo"' + (canUndo(c) ? '' : ' disabled') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>') +
@@ -681,7 +685,7 @@
       vPlay.innerHTML = '<div id="game"' + (land ? ' class="land" style="--bw:' + size + 'px"' : '') + '>' + top +
         '<div class="evalbar h' + (coachOn ? '' : ' off') + '" style="width:' + size + 'px;align-self:center;' + barCol + '%"></i></div>' +
         '<div class="board-wrap" style="width:' + size + 'px;align-self:center">' + boardInner + end + '</div>' +
-        bottom + (offer || endBar || coachLine(c)) + acts + '</div>';
+        bottom + (offer || endBar || stuck || coachLine(c)) + acts + '</div>';
     } else {
       // the side panel shows what was best at the last position where the player (not the computer) moved
       let k = st.ply - 1;
@@ -692,7 +696,7 @@
         '<div class="boardcol" style="width:' + (size + 26) + 'px">' + top +
         '<div class="row" style="align-items:stretch;gap:12px"><div class="evalbar v' + (coachOn ? '' : ' off') + '" style="' + barCol.replace('width:', 'height:') + '%"></i></div>' +
         '<div class="board-wrap" style="width:' + size + 'px">' + boardInner + end + '</div></div>' + bottom + '</div>' +
-        '<div id="g-side">' + (offer || coachLine(c)) +
+        '<div id="g-side">' + (offer || stuck || coachLine(c)) +
         (coachOn ? '<div class="panel pv">' + (pvTxt ? '<span class="label">' + (c.mode === 'two' ? 'Best at the last move' : 'Best at your last move') + '</span><div>' + pvTxt + '</div>' : '<span class="muted">After each move, the best line from that position shows here.</span>') + '</div>' : '') +
         '<div class="panel sheetpaper" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:6px"><div class="row"><span class="label grow">Moves</span><span class="muted small">' + esc(V(st.variant).long) + '</span></div><div class="scroll" id="mlist">' + moveListHTML(st, c.anal, st.ply - 1) + '</div></div>' +
         endBar + acts + '</div></div>';
@@ -882,10 +886,11 @@
     if (st.offer >= 0 && st.offer === g.my) { computerAnswersDraw(); return; }
     if (st.turn === g.my || ui.thinking || document.hidden) return;
     ui.thinking = true;
-    const myGen = ui.gen;
+    const myGen = ui.gen, marcher = L.isMarcher(g.level, st);
+    ui.stuck = null;
     const t0 = Date.now();
     renderPlay();
-    ai.run(st, L.optsFor(g.level, st)).then(r => {
+    (marcher ? X.run(st) : ai.run(st, L.optsFor(g.level, st))).then(r => {
       if (myGen !== ui.gen || !store.game || store.game.st !== st) return;
       const wait = Math.max(0, 450 - (Date.now() - t0));
       setTimeout(() => {
@@ -895,7 +900,13 @@
         const next = R.act(st, st.turn, { path: r.move.path });
         commit(next, r.move);
       }, wait);
-    }).catch(() => { if (myGen === ui.gen) { ui.thinking = false; toast('The computer hit a problem. Tap Undo or start again.'); renderPlay(); } });
+    }).catch(() => {
+      if (myGen !== ui.gen) return;
+      ui.thinking = false;
+      // no other level ever plays for the Expert: the game waits, and the bar under the board says so
+      if (marcher) ui.stuck = st; else toast('The computer hit a problem. Tap Undo or start again.');
+      renderPlay();
+    });
   }
   function computerAnswersDraw() {
     const g = store.game, st = g.st, myGen = ui.gen;
@@ -971,6 +982,12 @@
     if (!c) return;
     if (k === 'seeboard') { ui.endView = gameKey(c); renderPlay(); return; }
     if (k === 'showresult') { ui.endView = null; renderPlay(); return; }
+    if (k === 'tryagain') { ui.stuck = null; afterChange(); return; }
+    if (k === 'otherlevel') { // not your loss
+      if (P && P.isChallenge()) { P.confirmQuit('g').then(yes => { if (yes) gameAction('new'); }); return; }
+      if (store.game) store.game.counted = true;
+      gameAction('new'); return;
+    }
     if (k === 'hint') {
       markHelped('Hint');
       const a = c.anal[c.st.ply];
@@ -1706,7 +1723,7 @@
       '<div class="panel"><div class="setrow"><div class="grow"><b>Learn to play</b><span>The full rules, or a guided first game against Beginner.</span></div></div>' +
       '<div class="row"><button class="btn" data-fullrules style="flex:1">Full rules</button><button class="btn" data-guided style="flex:1">Guided game</button><button class="btn pf-open" data-me style="flex:1">' + (P ? P.avatarSVG(P.avatar, 22) : '') + '<span>My stats</span></button></div></div>' +
       '<div class="panel" id="fx-box"><span class="label">Sound &amp; effects</span></div>' +
-      '<div class="panel"><div class="row"><span class="label grow">How strong is the computer?</span>' + qBtn('Each level searches a fixed number of positions, so it plays the same on any device. Weaker levels also add random mistakes. The table is real games between the levels.') + '</div>' + strength + '</div>' +
+      '<div class="panel"><div class="row"><span class="label grow">How strong is the computer?</span>' + qBtn('Each level searches a fixed number of positions, so it plays the same on any device (Expert in American checkers has a fixed time instead). Weaker levels also add random mistakes. The table is real games between the levels.') + '</div>' + strength + '</div>' +
       '<div class="panel"><div class="row"><span class="label grow">Rules compared</span>' + qBtn('Checkers was solved in 2007 (Schaeffer et al., Science): with perfect play, American checkers is a draw. Every rule set here follows the official rules; tap a name for the details.') + '</div>' +
       '<div class="rtwrap"><table class="rt"><thead><tr><th></th>' + R.VARIANT_IDS.map(id => '<th><button class="btn small ghost" data-rules="' + id + '" style="padding:0 4px;min-height:28px">' + esc(V(id).name) + '</button></th>').join('') + '</tr></thead><tbody>' +
       rows.map(r => '<tr><td>' + r[0] + '</td>' + R.VARIANT_IDS.map(id => '<td>' + esc(r[1](id)) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></div>' +
@@ -1871,6 +1888,7 @@
   logStart(false); renderIfMark();
   function renderIfMark() { if (P && P.isChallenge() && ui.tab === 'play') renderPlay(); }
   if (store.game && !store.game.st.result) afterChange();
+  loadExpert();
   if (tour) {
     if (store.game && store.game.guided && !store.game.st.result) tour.resume(); // carry on after a reload
     else if (!invited && !store.game && !store.last && !store.online && P &&!P.stats().games && !tour.seen() && (first || 'play') === 'play')

@@ -17,6 +17,9 @@
     { id: 5, name: 'Expert', note: 'Full strength', opts: { nodes: 400000, strong: true }, oldOpts: { nodes: 450000 } },
   ];
   const STRONG_RULES = ['american', 'casual'];
+  // Since 2027-01-02 the Expert of American checkers is Marcher (js/expert.js); the opts above still are the Expert of
+  // every other rule set, and the one Marcher was measured against.
+  const isMarcher = (id, st) => id === 5 && !!st && st.variant === 'american';
   const byId = id => LEVELS.find(l => l.id === id) || LEVELS[2];
   // The search options for one move. The strong levels would always play the same game from the same
   // position, so in the opening (their first moves, ply < VARY_PLIES) they pick at random among the moves
@@ -35,5 +38,5 @@
   // 4v5 re-measured 2026-12-02 with the new Expert (48 games: Expert 34-12-2); 3v5 and 1v5 are still the old
   // Expert's results (the new one is stronger, so they are lower bounds for it).
   const MEASURED = {"variant":"american","gamesPerPair":48,"date":"2026-12-02","pairs":{"1v2":{"score":0.104,"w":1,"d":8,"l":39},"2v3":{"score":0.281,"w":4,"d":19,"l":25},"3v4":{"score":0.24,"w":5,"d":13,"l":30},"4v5":{"score":0.167,"w":2,"d":12,"l":34},"3v5":{"score":0.156,"w":2,"d":11,"l":35},"1v5":{"score":0,"w":0,"d":0,"l":48}}};
-  return { LEVELS, byId, optsFor, MEASURED, VARY_PLIES, STRONG_RULES };
+  return { LEVELS, byId, optsFor, isMarcher, MEASURED, VARY_PLIES, STRONG_RULES };
 });
