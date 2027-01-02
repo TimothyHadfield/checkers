@@ -33,8 +33,10 @@ const MUTANTS = [
 ];
 
 let bad = 0;
-const only = process.argv[2]; // optional: run only mutations whose name contains this text
-for (const [name, file, from, to] of [['nothing broken', 'js/expert.js', '', '']].concat(MUTANTS.filter(m => !only || m[0].includes(only)))) {
+const only = process.argv[2]; // optional: run only mutations whose name contains this text, or a share: 1/3, 2/3, 3/3
+const share = /^(\d+)\/(\d+)$/.exec(only || '');
+const wanted = (m, i) => share ? i % share[2] === share[1] - 1 : !only || m[0].includes(only);
+for (const [name, file, from, to] of [['nothing broken', 'js/expert.js', '', '']].concat(MUTANTS.filter(wanted))) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-mut-'));
   fs.copyFileSync(path.join(ROOT, 'NOTICE'), path.join(dir, 'NOTICE'));
   for (const sub of ['js', 'tests']) fs.cpSync(path.join(ROOT, sub), path.join(dir, sub), { recursive: true });
@@ -42,10 +44,11 @@ for (const [name, file, from, to] of [['nothing broken', 'js/expert.js', '', '']
   const src = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
   if (!src.includes(from)) { console.log('SKIP (pattern not found): ' + name); bad++; continue; }
   fs.writeFileSync(f, src.replace(from, to));
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', file === 'js/expert.js' ? 'tests/expert.test.js' : 'tests/*.test.*'], { cwd: dir, encoding: 'utf8', timeout: 900000 });
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', ...(file === 'js/expert.js' ? ['--test-timeout=60000'] : []), file === 'js/expert.js' ? 'tests/expert.test.js' : 'tests/*.test.*'], { cwd: dir, encoding: 'utf8', timeout: file === 'js/expert.js' ? 150000 : 600000 });   // a fault that makes a test wait for ever is caught by the time limit
   const out = (r.stdout || '') + (r.stderr || '');
   const failed = [...new Set(out.split('\n').filter(l => /^\s*✖/.test(l) && !/failing tests/.test(l)).map(l => l.replace(/^\s*✖\s*/, '').replace(/\s*\(\d.*$/, '')))];
   if (!from) { if (r.status) { console.log('the tests fail with nothing broken: ' + failed.join(' | ')); process.exit(1); } fs.rmSync(dir, { recursive: true, force: true }); continue; }
+  if (r.error && r.error.code === 'ETIMEDOUT') failed.push('time limit');
   if (!failed.length) bad++;
   console.log((failed.length ? 'CAUGHT ' : 'MISSED ') + name + (failed.length ? ' -> ' + failed.join(' | ') : ''));
   fs.rmSync(dir, { recursive: true, force: true });
