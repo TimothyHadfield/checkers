@@ -1,8 +1,8 @@
 # Marcher as our top checkers computer: measure first
 
 ## NEXT STEP (2027-01-02)
-**State:** bridge, arena and workflow are written. The rehearsal with the small uncounted screen is started by a push to
-`marcher-run/rehearse`: `gh run list -R TimothyHadfield/checkers --branch marcher-run/rehearse`. No counted game played.
+**State:** the rehearsal is playing: **run 53280683567**, commit `ee38cdd`, started 09:50 UTC, at most 2 hours. Its build,
+bridge and browser steps have passed (numbers not read yet); the small uncounted screen is playing. No counted game played.
 
 1. Read its `report` artifact only (`gh run download <id> -R TimothyHadfield/checkers -n report -D <new empty folder>`),
    never `eng`. Check: BRIDGE OK, planted mistakes caught, `self` exactly 50%, both browsers equal to node.
