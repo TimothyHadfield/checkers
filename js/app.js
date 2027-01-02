@@ -1039,7 +1039,7 @@
   }
 
   // ---------------------------------------------------------------- online
-  const onlineMod = () => import(new URL('js/online.js?v=e980ca45', location.href).href);
+  const onlineMod = () => import(new URL('js/online.js?v=8cf0e991', location.href).href);
   function loadOnline() {
     if (net.room) return Promise.resolve(net.room);
     return onlineMod().then(mod => {
