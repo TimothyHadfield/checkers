@@ -1,12 +1,39 @@
 # Marcher as our top checkers computer: measure first
 
 ## NEXT STEP (2027-01-02)
-**State:** **the counted run (53282437305, commit `d9c52a8`) is finished and read once: both matches pass**, see "Result".
+**State:** the counted run (53282437305, commit `d9c52a8`) passed both matches, see "Result". **The light version is built in
+as the Expert of American checkers on branch `expert-level`**, not merged, see "On the site".
 Never push to `marcher-run/counted` again: that would start a second one.
 
-1. Next is the choice whether to use it on the site. Recommended: **light** (111 KB download, no tables); the tables can
-   follow later. A new level and its name are Tim's. Nothing goes on the site or to main from this plan.
-2. Before that: measure its speed on a real iPhone, and test the multiple-jump hint on more positions (see Rehearsal).
+Left: an audit, the merge, and a look on a real iPhone (speed there is not measured).
+
+## On the site (branch `expert-level`, 2027-01-02)
+- **Who plays:** level 5, American rules only (`isMarcher` in `js/levels.js`). Every other rule set keeps our own Expert.
+  Hint, coach and review keep our own engine.
+- **Files:** `js/marcher/` holds the built program (marcher.js + marcher.wasm, 111 KB, no tables), its license and
+  SHA256SUMS. `expert-build.yml` built it on GitHub from the pinned commit; it is byte for byte the measured program.
+  Notices: `NOTICE`. The offline list (`sw.js`) finds the files by itself, so Expert works without internet.
+- **Time:** 0.7 s a move at most, whatever the device. In the browser test, 0.6 to 0.7 s on average, longest 1.22 s, and 1.60 s
+  with the browser held to a quarter of a processor (measured, run 53286641648).
+- **Our extra rules** (`js/expert.js`), because Marcher doesn't know the draw after 40 king moves each: near the limit
+  (30 half-moves before it) a lead shrinks with the count, a man moves when that still wins, the count is kept when behind,
+  and an immediate draw is taken when behind and refused when ahead.
+- **Opening variety:** in the first 8 half-moves it picks among moves within 10 of the best, so games differ.
+- **If it can't load:** a bar says "Expert could not load" with "Other level" and "Try again". No other level plays under the name.
+- **Same player:** move, score and searched count equal the measured player's on 101 of 101 positions in WebKit and Chrome.
+
+Games of the player as shipped (`tests/expert-arena.mjs`, run 53286212446, both colours per opening):
+| against | games | wins, draws, losses | score (95%) |
+|---|---|---|---|
+| our old Expert | 120 | 96, 19, 5 | 87.9% (83.8 to 92.0) |
+| our old Expert, Marcher at a quarter of the time | 120 | 89, 30, 1 | 86.7% (82.6 to 90.8) |
+| Hard | 48 | 43, 5, 0 | 94.8% |
+| Medium | 48 | 47, 1, 0 | 99.0% |
+| Beginner | 48 | 48, 0, 0 | 100% |
+
+**The 40-king-move limit matters little.** Of the first 1,200 games (three of four parts), 17 came near it. Each was
+played on twice from there, with and without our extra rules: Expert led in 7 (5 points either way), was level in 2 (1 point
+either way) and behind in 8 (1 point without, 1.5 with). Two of the seven leads ended in that draw without our rules, one with them.
 
 ## Result (counted run 53282437305, measured 2027-01-02, seed 4127, about 1.1 job-hours)
 | Marcher against our Expert | games | wins, draws, losses | score (95%) | bar range | time a move | bar |

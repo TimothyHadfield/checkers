@@ -22,6 +22,9 @@ jobs:
           - { name: fit, browser: 1, serve: 1, run: 'node tests/fit-ui.mjs http://127.0.0.1:8123/' }
           - { name: endview, browser: 1, serve: 1, run: 'node tests/endview-ui.mjs http://127.0.0.1:8123/' }
           - { name: challenge, browser: 1, serve: 1, run: 'git clone -q https://github.com/TimothyHadfield/game-profile ../_profile && node tests/challenge-ui.mjs http://127.0.0.1:8123/ shots' }
+          # the same test on the site without the Expert's change, three times each: is a failure ours?
+          - { name: challenge-before, browser: 1, run: 'git clone -q https://github.com/TimothyHadfield/game-profile ../_profile && git clone -q --branch main https://github.com/TimothyHadfield/checkers ../before && { python3 -m http.server 8124 -d ../before >/dev/null 2>&1 & } ; sleep 1; for i in 1 2 3; do node ../before/tests/challenge-ui.mjs http://127.0.0.1:8124/ shots || true; done' }
+          - { name: challenge-again, browser: 1, serve: 1, run: 'git clone -q https://github.com/TimothyHadfield/game-profile ../_profile && for i in 1 2 3; do node tests/challenge-ui.mjs http://127.0.0.1:8123/ shots || true; done' }
           - { name: start, browser: 1, run: 'node tests/start-ui.mjs shots' }
           - { name: quit, browser: 1, run: 'node tests/quit-ui.mjs shots' }
           - { name: offline, browser: 1, run: 'node tools/pwa-check.mjs --shots shots' }
