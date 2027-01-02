@@ -1,0 +1,44 @@
+name: expert build
+# Builds the Expert's files (js/marcher/) from one pinned Marcher commit. Runs only on pushes to `expert-build`.
+# They must come out byte for byte as the ones that were measured (tests/marcher-run.json), or the job fails.
+# Download the artifact `expert` and commit what docs/marcher-plan.md, "On the site", says.
+on:
+  push:
+    branches: ['expert-build']
+permissions:
+  contents: read
+env:
+  MARCHER: 1fa785edbe8003445163a63f00f04a4c0b77254b
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Compiler
+        run: |
+          git clone -q https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          cd "$RUNNER_TEMP/emsdk" && ./emsdk install 6.0.6 >/dev/null && ./emsdk activate 6.0.6 >/dev/null
+      - name: Build at one commit (the same steps as marcher.yml)
+        run: |
+          git clone -q https://github.com/Stermere/Checkers-Engine "$RUNNER_TEMP/src"
+          cd "$RUNNER_TEMP/src" && git checkout -q "$MARCHER"
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh" 2>/dev/null
+          bash src/wasm/build_wasm.sh
+          OUT="$GITHUB_WORKSPACE/out"; mkdir -p "$OUT"
+          cp src/wasm/dist/marcher.js src/wasm/dist/marcher.wasm "$OUT/"
+          cp LICENSE "$OUT/LICENSE-marcher"
+          cp "$RUNNER_TEMP/emsdk/upstream/emscripten/LICENSE" "$OUT/LICENSE-emscripten"
+          M="$RUNNER_TEMP/emsdk/upstream/emscripten/system/lib/libc/musl/COPYRIGHT"; [ -f "$M" ] && cp "$M" "$OUT/LICENSE-musl"
+      - name: Same program as the measured one
+        run: |
+          (cd out && sha256sum marcher.js marcher.wasm LICENSE-* | tee SHA256SUMS)
+          for f in marcher.js marcher.wasm; do test "$(sha256sum out/$f | cut -d' ' -f1)" = "$(jq -r ".sha256[\"$f\"]" tests/marcher-run.json)"; done
+      - name: The measured player's moves on fixed positions
+        run: node tests/expert-positions.mjs out out/expert-positions.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: expert, path: out, retention-days: 30 }
