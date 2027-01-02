@@ -1055,6 +1055,14 @@
   onlineMod().then(mod => {
     mod.findPlayers({ online: () => loadOnline(), code: '#on-code', join: '[data-on="join"]', create: '[data-on="create"]' });
   }).catch(() => {});
+  // A browser makes a click only when press and release land on the same button. News from the room redraws the lobby,
+  // so news that lands between the two would take Start away and lose the tap: that redraw waits for the finger.
+  const press = { down: false, timer: 0, wait: false };
+  const lobbyDraw = () => { if (press.down) press.wait = true; else if (ui.tab === 'play' && !ui.anim) renderPlay(); };
+  const pressEnds = ms => { clearTimeout(press.timer); press.timer = setTimeout(() => { const w = press.wait; press.down = press.wait = false; if (w) lobbyDraw(); }, ms); };
+  window.addEventListener('pointerdown', e => { if (e.isPrimary && !e.button && e.target.closest('[data-on="start"]')) { press.down = true; pressEnds(3000); } }, true);   // a resting finger: 3 s at most
+  window.addEventListener('pointerup', () => { if (press.down) pressEnds(400); }, true);   // the click comes within this, or not at all
+  for (const t of ['pointercancel', 'click']) window.addEventListener(t, () => { if (press.down) pressEnds(0); }, true);
   function onNet(snap) {
     if (net.leaving && snap.code === net.leaving && snap.status !== 'closed' && snap.status !== 'left') return;   // a last picture of the table I just left
     const prev = net.snap;
@@ -1100,7 +1108,8 @@
         if (m) post = () => afterMoveFx(m, mover, myLast);
       }
     }
-    if (ui.tab === 'play') { renderPlay(); post(); }
+    if (snap.status === 'lobby') lobbyDraw();
+    else if (ui.tab === 'play') { renderPlay(); post(); }
     turnFx();
     if (playing) afterChange();
   }
