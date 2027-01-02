@@ -31,9 +31,10 @@ Games of the player as shipped (`tests/expert-arena.mjs`, run 53286212446, both 
 | Medium | 48 | 47, 1, 0 | 99.0% |
 | Beginner | 48 | 48, 0, 0 | 100% |
 
-**The 40-king-move limit matters little.** Of the first 1,200 games (three of four parts), 17 came near it. Each was
-played on twice from there, with and without our extra rules: Expert led in 7 (5 points either way), was level in 2 (1 point
-either way) and behind in 8 (1 point without, 1.5 with). Two of the seven leads ended in that draw without our rules, one with them.
+**The 40-king-move limit matters little.** Of 1,600 games, 24 came near it. Each was played on twice from there, without
+and with our extra rules: Expert led in 10 (6.5 points either way), was level in 5 (2.5 either way) and behind in 9 (1 point
+without, 1.5 with). Three of the ten leads ended in exactly that draw, with and without our rules, so it does let a small
+lead go that way now and then, in about 1 game in 500. Our rules did no harm and showed no clear gain.
 
 ## Result (counted run 53282437305, measured 2027-01-02, seed 4127, about 1.1 job-hours)
 | Marcher against our Expert | games | wins, draws, losses | score (95%) | bar range | time a move | bar |
