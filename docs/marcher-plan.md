@@ -31,6 +31,9 @@ Games of the player as shipped (`tests/expert-arena.mjs`, run 53286212446, both 
 | Medium | 48 | 47, 1, 0 | 99.0% |
 | Beginner | 48 | 48, 0, 0 | 100% |
 
+**Varied openings cost nothing that shows** (run 53287580616, 320 games each, a quarter of the time, against our old Expert):
+85.2% (82.4 to 87.9) varied, 86.3% (83.5 to 89.0) always the best opening move.
+
 **The 40-king-move limit matters little.** Of 1,600 games, 24 came near it. Each was played on twice from there, without
 and with our extra rules: Expert led in 10 (6.5 points either way), was level in 5 (2.5 either way) and behind in 9 (1 point
 without, 1.5 with). Three of the ten leads ended in exactly that draw, with and without our rules, so it does let a small
