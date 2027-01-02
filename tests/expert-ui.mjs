@@ -100,6 +100,22 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   ok(`${name}: in a challenge game too: no question, no loss`, chal && !after.losses && !after.asked && !after.open, { chal, ...after });
   if (after.asked) await p.click('.pf-dlg [data-a="1"]');
   ok(`${name}: "Other level" goes back to the levels, without a loss`, await p.isVisible('[data-set=level] [data-v="4"]') && await p.evaluate(() => !/counted as a loss/.test(document.body.textContent)));
+  // the page loaded again, and then the menu instead of the bar: still not a loss
+  for (const kind of ['challenge', 'normal']) {
+    noProgram = false; await wipe(); await setup('american'); await p.click('[data-set=level] [data-v="5"]'); await p.click('[data-set=side] [data-v=first]'); await p.evaluate(on => Profile.setChallenge(on), kind === 'challenge'); await p.click('[data-start]');
+    const played = await play(p, 2, 40000);
+    await p.evaluate(async () => { for (const k of await caches.keys()) { const x = await caches.open(k); for (const r of await x.keys()) if (/marcher\.wasm/.test(r.url)) await x.delete(r); } }); noProgram = true;
+    for (let again = 0; again < 2; again++) {
+      await p.reload(); await p.waitForFunction(() => window.CkApp && CkApp.cur());
+      for (let i = 0; i < 100 && !(await p.$('[data-act=otherlevel]')); i++) { await tap(p); await p.waitForTimeout(150); }
+    }
+    const open = await p.evaluate(() => !!Profile.openGame('g')); await p.click('[data-act=menu]'); await p.waitForTimeout(300); await p.click('[data-m=new]'); await p.waitForTimeout(700);
+    const asks = await p.evaluate(() => { const b = document.querySelector('.pf-dlg, .confirm-back'); return b ? b.textContent : ''; });
+    if (await p.$('.pf-dlg')) await p.click('.pf-dlg [data-a="1"]'); else if (asks) await p.click('.confirm-back [data-c=yes]');
+    await p.waitForTimeout(1500);
+    const end = await p.evaluate(() => ({ losses: Profile.stats().losses, left: !!Profile.openGame('g') || !!CkApp.cur() }));
+    ok(`${name}: stuck, reloaded, then the menu's New game (${kind} game): no loss`, played && open && !/loss/i.test(asks) && !end.losses && !end.left, { played, open, asks, ...end });
+  }
   ok(`${name}: no page errors`, !errs.length, errs);
   await b.close();
 }

@@ -7,7 +7,7 @@
   let tour = null; // the guided first game (js/coach-ck.js + shared js/coach.js)
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const BUILD = '2027-01-02.36';
+  const BUILD = '2027-01-02.37';
 
   // ================================================================== sounds + effects (js/fx.js, all switchable in Settings)
   const FX = window.FX, SFX = window.CkSfx;
@@ -101,6 +101,9 @@
   const ai = runner(false), coach = runner(false), deep = runner(true);
   // the Expert in American checkers is its own program (js/expert.js), loaded when that level is picked
   const X = window.CkExpert, wantsExpert = () => { const g = store.game, s = store.settings; return g && !g.st.result ? g.mode === 'computer' && L.isMarcher(g.level, g.st) : s.mode === 'computer' && L.isMarcher(s.level, s); };
+  // the game waits for a move the Expert could not give (also while it tries again): leaving it, in any way, is never a loss
+  const exLost = () => !!(ui.exLost && store.game && store.game.st === ui.exLost && !store.game.st.result);
+  const chalOpen = () => { const o = P && P.openGame('g'); return !!(o && o.c) && !exLost(); };
   const loadExpert = () => { if (wantsExpert()) X.load().catch(() => {}); };
 
   // ================================================================== small helpers
@@ -465,10 +468,10 @@
   const pickRules = id => freshStart(() => { store.settings.variant = id; save(); showTab('play', true); });
   // something new while a game is on the table: it can't be kept beside it, so it asks first (as the menu's New game does)
   function freshStart(then) {
-    const g = store.game, open = P && P.openGame('g');
+    const g = store.game;
     const go = () => { if (store.game) dropGame(); then(); };
     if (!g || g.st.result || !g.st.moves.length) go();
-    else if (open && open.c) P.confirmQuit('g').then(yes => { if (yes) go(); });
+    else if (chalOpen()) P.confirmQuit('g').then(yes => { if (yes) go(); });
     else confirmBox(quitPending() ? 'Quit this game and start again? It counts as a loss.' : 'Quit this game and start again?', 'Quit', go);
   }
 
@@ -904,7 +907,7 @@
       if (myGen !== ui.gen) return;
       ui.thinking = false;
       // no other level ever plays for the Expert: the game waits, and the bar under the board says so
-      if (marcher) ui.stuck = st; else toast('The computer hit a problem. Tap Undo or start again.');
+      if (marcher) ui.stuck = ui.exLost = st; else toast('The computer hit a problem. Tap Undo or start again.');
       renderPlay();
     });
   }
@@ -983,11 +986,7 @@
     if (k === 'seeboard') { ui.endView = gameKey(c); renderPlay(); return; }
     if (k === 'showresult') { ui.endView = null; renderPlay(); return; }
     if (k === 'tryagain') { ui.stuck = null; afterChange(); return; }
-    if (k === 'otherlevel') { // not your loss
-      if (P) P.cancel('g');
-      if (store.game) store.game.counted = true;
-      gameAction('new'); return;
-    }
+    if (k === 'otherlevel') { gameAction('new'); return; } // not your loss: abandonGame() sees to it
     if (k === 'hint') {
       markHelped('Hint');
       const a = c.anal[c.st.ply];
@@ -1034,7 +1033,7 @@
         });
       } else if (k === 'new') {
         const slot = c.mode === 'online' ? 'online' : 'g', open = P && P.openGame(slot);
-        if ((open && open.c) || (slot === 'online' && P && P.match.leaving())) P.confirmQuit(slot).then(yes => { if (yes) gameAction('new'); });
+        if ((slot === 'g' ? chalOpen() : open && open.c) || (slot === 'online' && P && P.match.leaving())) P.confirmQuit(slot).then(yes => { if (yes) gameAction('new'); });
         else if (c.mode === 'online') confirmBox('Leave this room? A computer takes your seat.', 'Leave', leaveOnline);
         else if (over || !st.moves.length) gameAction('new');
         else confirmBox(quitPending() ? 'Quit this game and start again? It counts as a loss.' : 'Quit this game and start again?', 'Quit', () => gameAction('new'));
@@ -1181,8 +1180,7 @@
       if (store.settings.name) onlineBtn('join');
       else { toast('Type your name, then tap Join.'); $('#on-name').focus({ preventScroll: true }); }
     };
-    const open = P && P.openGame();
-    if (open && open.c) P.confirmQuit('g', { title: 'Join your friend’s game?', ok: 'Join' }).then(yes => { if (yes) go(); });
+    if (chalOpen()) P.confirmQuit('g', { title: 'Join your friend’s game?', ok: 'Join' }).then(yes => { if (yes) go(); });
     else if (g && !g.st.result && (quitPending() || g.daily || g.st.moves.length > (g.book || 0)))
       confirmBox(quitPending() ? 'Join your friend’s game? The game on the table counts as a loss.' : 'Quit this game and join your friend?', 'Join', go);
     else go();
@@ -1784,10 +1782,11 @@
   // the loss that leaving the game on the table now would record (null: leaving is free)
   function quitPending() {
     const g = store.game;
-    if (!PK || !g || g.counted) return null;
+    if (!PK || !g || g.counted || exLost()) return null;
     return PK.quitResult(g);
   }
   function abandonGame() {
+    if (exLost()) { if (P) P.cancel('g'); store.game.counted = true; return; }
     const res = quitPending();
     if (P && !res) P.abandon();   // nothing to lose, unless it was a challenge game
     if (!res || !P) return;
