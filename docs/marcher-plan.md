@@ -1,16 +1,13 @@
 # Marcher as our top checkers computer: measure first
 
 ## NEXT STEP (2027-01-02)
-**State:** the rehearsal is playing: **run 53280683567**, commit `ee38cdd`, started 09:50 UTC, at most 2 hours. Its build,
-bridge and browser steps have passed (numbers not read yet); the small uncounted screen is playing. No counted game played.
+**State:** the rehearsal (run 53280683567) is read, the stop rule said go on. **The counted run is playing: run
+53282437305**, commit `d9c52a8`, all 5 jobs seen in their Play step. Never push to `marcher-run/counted` again: that would
+start a second one. Not read yet.
 
-1. Read its `report` artifact only (`gh run download <id> -R TimothyHadfield/checkers -n report -D <new empty folder>`),
-   never `eng`. Check: BRIDGE OK, planted mistakes caught, `self` exactly 50%, both browsers equal to node.
-2. Apply the stop rule below. If it says go on: write sizes and seed here and in `tests/marcher-run.json`
-   (`{"engine_run": id, "seed": .., "z": 2.24, "pairs": {"full": .., "light": ..}, "share": {"full": 1, "light": 0.25},
-   "sha256": {"marcher.js": .., "marcher.wasm": ..}}`, seed not 900), commit, then
-   `git push origin marcher:marcher-run/counted`, once.
-3. Read once, write the result here, report. Nothing goes on the site or to main from this plan.
+1. When it is finished, read its `report` artifact only (`gh run download 53282437305 -R TimothyHadfield/checkers -n report
+   -D <new empty folder>`), once. Write the result here, commit, push, report.
+2. Nothing goes on the site or to main from this plan. A new level and its name are Tim's.
 
 **Limits:** at most 6 jobs at once, 8 job-hours in total with the rehearsal, 38 unfinished jobs over all our repos.
 
