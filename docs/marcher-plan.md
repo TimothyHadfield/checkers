@@ -1,13 +1,21 @@
 # Marcher as our top checkers computer: measure first
 
 ## NEXT STEP (2027-01-02)
-**State:** the rehearsal (run 53280683567) is read, the stop rule said go on. **The counted run is playing: run
-53282437305**, commit `d9c52a8`, all 5 jobs seen in their Play step. Never push to `marcher-run/counted` again: that would
-start a second one. Not read yet.
+**State:** **the counted run (53282437305, commit `d9c52a8`) is finished and read once: both matches pass**, see "Result".
+Never push to `marcher-run/counted` again: that would start a second one.
 
-1. When it is finished, read its `report` artifact only (`gh run download 53282437305 -R TimothyHadfield/checkers -n report
-   -D <new empty folder>`), once. Write the result here, commit, push, report.
-2. Nothing goes on the site or to main from this plan. A new level and its name are Tim's.
+1. Next is the choice whether to use it on the site. Recommended: **light** (111 KB download, no tables); the tables can
+   follow later. A new level and its name are Tim's. Nothing goes on the site or to main from this plan.
+2. Before that: measure its speed on a real iPhone, and test the multiple-jump hint on more positions (see Rehearsal).
+
+## Result (counted run 53282437305, measured 2027-01-02, seed 4127, about 1.1 job-hours)
+| Marcher against our Expert | games | wins, draws, losses | score (95%) | bar range | time a move | bar |
+|---|---|---|---|---|---|---|
+| full: tables, equal time | 240 | 211, 26, 3 | **93.3%** (91.0 to 95.6) | 90.7 to 96.0 | 382 ms, Expert 478 | PASS |
+| light: no tables, a quarter of the time | 240 | 176, 62, 2 | **86.3%** (83.4 to 89.1) | 83.0 to 89.5 | 114 ms, Expert 514 | PASS |
+
+American rules only. No step Marcher played was illegal (the run would have stopped). No game hit the length cap. Full and
+light differ in two things at once, so this does not say how much the tables alone are worth.
 
 **Limits:** at most 6 jobs at once, 8 job-hours in total with the rehearsal, 38 unfinished jobs over all our repos.
 
