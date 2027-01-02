@@ -66,5 +66,16 @@ Two matches against Expert:
   counted run. If only light fails this, the counted run has full alone.
 - **Counted run:** a match passes when the lower end of its range is above 50%. With two matches the range is wider than
   95% (z = 2.24), so both together hold at 95%; the plain 95% range is reported beside it. Played once, read once.
-- **Sizes and seed:** planned 4127 as seed, and 120 openings (240 games) for each match if the time measured in the rehearsal allows it inside the
-  limits. Final numbers are written here before the first counted game.
+- **Sizes and seed (final, set before any counted game; `tests/marcher-run.json`):** seed 4127, 120 openings (240 games)
+  for each match, as planned before the screen. Expected cost (reasoned): 5 jobs of about 15 to 20 minutes.
+
+## Rehearsal (run 53280683567, measured 2027-01-02, one 12-minute job; not counted)
+- **Bridge OK:** same move counts on 823 of 823 positions, a legal move on all 823. Four of the five planted mistakes were
+  caught. The fifth (not telling Marcher which piece must jump on) was caught on 0 of only 4 positions, so `check` does
+  not prove that part. In the games it is still guarded: a wrong step would stop the run.
+- Expert against itself: exactly 50.0% (16 games).
+- **Screen, 40 games each:** full 30 wins, 9 draws, 1 loss = 86.3% (95% 79.6 to 92.9); light 25 wins, 14 draws, 1 loss =
+  80.0% (95% 71.6 to 88.4). **Stop rule: both are above 50%, so the counted run goes ahead with both.**
+- Time a move: full 342 ms against Expert's 405; light 101 ms against 414.
+- **Size:** engine 190 KB + 11 KB (111 KB gzipped). Tables 18.6 MB (4.4 MB gzipped); their win/loss/draw part 3.7 MB
+  (0.7 MB gzipped). Chromium and WebKit gave the same answers as node on 40 of 40 positions. iPhone speed NOT measured.
