@@ -1,0 +1,137 @@
+name: marcher experiment
+# docs/marcher-plan.md. Runs only on pushes to these two branches; never touches the site.
+#   marcher-run/rehearse  builds Marcher, checks the bridge, measures speed and size, plays the small uncounted screen
+#   marcher-run/counted   plays the counted games with the engine the rehearsal built (run id in tests/marcher-run.json)
+on:
+  push:
+    branches: ['marcher-run/rehearse', 'marcher-run/counted']
+permissions:
+  contents: read
+  actions: read
+env:
+  MARCHER: 1fa785edbe8003445163a63f00f04a4c0b77254b
+  TABLES: 9989fd80b3bdbb298e233ae3963018ec3a2e0a5de92a2062e033424008c639d7
+jobs:
+  rehearse:
+    if: github.ref_name == 'marcher-run/rehearse'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Compiler
+        run: |
+          git clone -q https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          cd "$RUNNER_TEMP/emsdk" && ./emsdk install 6.0.6 >/dev/null && ./emsdk activate 6.0.6 >/dev/null
+      - name: Build at one commit, endgame tables by checksum
+        run: |
+          git clone -q https://github.com/Stermere/Checkers-Engine "$RUNNER_TEMP/src"
+          cd "$RUNNER_TEMP/src" && git checkout -q "$MARCHER"
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh" 2>/dev/null
+          bash src/wasm/build_wasm.sh
+          OUT="$GITHUB_WORKSPACE/eng"; mkdir -p "$OUT/db"
+          cp src/wasm/dist/marcher.js src/wasm/dist/marcher.wasm LICENSE "$OUT/"
+          curl -fsSL -o "$RUNNER_TEMP/db.tar.gz" https://github.com/Stermere/Checkers-Engine/releases/download/db-latest/db.tar.gz
+          echo "$TABLES  $RUNNER_TEMP/db.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/db.tar.gz" -C "$OUT/db"
+      - name: Sizes
+        run: |
+          set -o pipefail
+          { for f in marcher.wasm marcher.js; do echo "$f $(stat -c %s eng/$f) bytes, gzip $(gzip -9c eng/$f | wc -c)"; done
+            echo "tables: $(ls eng/db/*.bin | wc -l) files, $(cat eng/db/*.bin | wc -c) bytes, all gzipped $(stat -c %s "$RUNNER_TEMP/db.tar.gz"); win/loss/draw part $(cat eng/db/wld_*.bin | wc -c) bytes, gzip $(cat eng/db/wld_*.bin | gzip -9c | wc -c)"
+            sha256sum eng/marcher.js eng/marcher.wasm; } | tee report.txt
+      - name: Bridge
+        run: |
+          set -o pipefail
+          node tests/marcher-arena.mjs check eng eng/db 2>&1 | tee -a report.txt
+      - name: In a real page
+        run: |
+          set -o pipefail
+          mkdir "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright >/dev/null
+          npx playwright install --with-deps chromium webkit >/dev/null
+          cd "$GITHUB_WORKSPACE"
+          node tests/marcher-arena.mjs positions positions.json eng
+          node tests/marcher-page.mjs positions.json "$RUNNER_TEMP/pw" eng 2>&1 | tee -a report.txt
+      - name: Small screen (not counted, seed 900)
+        run: |
+          set -o pipefail
+          go() { # label dir tables share pairs nodes
+            pids=""; for s in 0 1 2 3; do node tests/marcher-arena.mjs play $2 $3 $4 $5 900 $s 4 out-$1-$s.json $6 & pids="$pids $!"; done
+            for p in $pids; do wait $p; done
+            node tests/marcher-arena.mjs sum "screen $1" 1.96 out-$1-*.json
+          }
+          { go self self - 1 8 20000; go full eng eng/db 1 20; go light eng - 0.25 20; } 2>&1 | tee -a report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: report, path: report.txt, retention-days: 30 }
+      - uses: actions/upload-artifact@v4
+        with: { name: eng, path: eng, retention-days: 14 }
+
+  counted:
+    if: github.ref_name == 'marcher-run/counted'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75   # 5 jobs of at most 75 minutes, beside the rehearsal: under the 8 job-hours of the plan
+    strategy:
+      max-parallel: 5
+      fail-fast: false
+      matrix:
+        include:
+          - { arm: full, part: 0, parts: 3 }
+          - { arm: full, part: 1, parts: 3 }
+          - { arm: full, part: 2, parts: 3 }
+          - { arm: light, part: 0, parts: 2 }
+          - { arm: light, part: 1, parts: 2 }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: cfg
+        run: echo "run=$(jq -r .engine_run tests/marcher-run.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with: { name: eng, path: eng, run-id: '${{ steps.cfg.outputs.run }}', github-token: '${{ github.token }}' }
+      - name: Play
+        env:
+          ARM: ${{ matrix.arm }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ matrix.parts }}
+        run: |
+          set -o pipefail
+          C=tests/marcher-run.json; N=$(jq -r ".pairs[\"$ARM\"]" $C); SEED=$(jq -r .seed $C); SHARE=$(jq -r ".share[\"$ARM\"]" $C)
+          for f in marcher.js marcher.wasm; do test "$(sha256sum eng/$f | cut -d' ' -f1)" = "$(jq -r ".sha256[\"$f\"]" $C)"; done
+          node tests/marcher-arena.mjs check eng eng/db
+          DB=eng/db; [ $ARM = light ] && DB=-
+          mkdir out; pids=""
+          for i in 0 1 2 3; do
+            s=$((4 * PART + i)); node tests/marcher-arena.mjs play eng $DB $SHARE $N $SEED $s $((4 * PARTS)) out/out-$s.json & pids="$pids $!"
+          done
+          for p in $pids; do wait $p; done
+      - uses: actions/upload-artifact@v4
+        with: { name: 'part-${{ matrix.arm }}-${{ matrix.part }}', path: out, retention-days: 30 }
+
+  # `sum` refuses a match with a missing or doubled pair.
+  count:
+    needs: counted
+    if: always() && github.ref_name == 'marcher-run/counted'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'part-*', path: parts }
+      - name: Count
+        run: |
+          set -o pipefail
+          Z=$(jq -r .z tests/marcher-run.json); bad=0
+          for ARM in full light; do
+            node tests/marcher-arena.mjs sum "counted $ARM" $Z parts/part-$ARM-*/out-*.json 2>&1 | tee -a report.txt || bad=1
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: report, path: report.txt, retention-days: 30 }
