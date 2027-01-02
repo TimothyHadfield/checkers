@@ -1871,6 +1871,24 @@
     else sheet('Share this game', '<input class="txt" readonly style="width:100%" value="' + esc(url) + '">');
   }
 
+  // The board's wood grain is an SVG filter. Safari's engine works it out again for every square at every repaint (over a
+  // second on a slow machine, the page frozen meanwhile), so it is drawn once here and used as a picture, same look.
+  // If that fails, the SVG simply stays.
+  (async () => {
+    const el = document.createElement('div'); el.className = 'board-wrap'; el.style.display = 'none'; document.body.appendChild(el);
+    const css = getComputedStyle(el), svg = ['--grain', '--grain-l'].map(k => [k, css.getPropertyValue(k).trim().slice(5, -2).replace(/\\(.)/g, '$1')]);
+    el.remove();
+    const picture = async src => { const i = new Image(); i.src = src; await i.decode(); return i; };
+    const set = await Promise.all(svg.map(async ([k, src]) => {
+      const c = document.createElement('canvas'); c.width = 1200; c.height = 400;     // a square shows a ninth by a third of it
+      c.getContext('2d').drawImage(await picture(src), 0, 0, 1200, 400);
+      const url = URL.createObjectURL(await new Promise(r => c.toBlob(r)));
+      await picture(url);
+      return k + ':url("' + url + '")';
+    }));
+    const st = document.createElement('style'); st.textContent = '.board-wrap{' + set.join(';') + '}'; document.head.appendChild(st);
+  })().catch(() => { /* the SVG stays */ });
+
   // ================================================================== start
   if (/^#g=/.test(location.hash)) {
     ui.shared = gameFromLink(location.hash.slice(3));
