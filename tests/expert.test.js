@@ -51,6 +51,8 @@ test('a draw on the board at once: refused while ahead, taken while behind', () 
   rep.reps = [key, rep.reps[0], key, rep.reps[0]];
   const r3 = X.player(pretend(0, 200, moveOf(rep, true), () => 100)).think(rep);
   assert.equal(R.act(rep, 0, { path: r3.move.path }).result, null);
+  const r4 = X.player(pretend(0, -200, moveOf(rep, false), () => -300)).think(rep);
+  assert.equal(R.act(rep, 0, { path: r4.move.path }).result.reason, 'repetition');
 });
 test('the opening varies between equally good moves and never takes a worse one', () => {
   const st = R.newGame('american'), good = R.legal(st).slice(0, 3), keys = good.map(m => R.posKey(R.act(st, 0, { path: m.path }).board, 1));
@@ -88,10 +90,10 @@ test('the files are the measured program, with its notices', () => {
   assert.match(notice, /Copyright \(c\) 2023-2026 Collin Kees/); assert.match(notice, /Emscripten/);
 });
 test('the shipped program plays what the measured player played', { skip: !process.env.EXPERT_RUN && 'runs on GitHub and in the browser test' }, async () => {
-  const create = require('../js/marcher/marcher.js'), wasmBinary = fs.readFileSync(path.join(dir, 'marcher.wasm'));
+  const create = require('../js/marcher/marcher.js');
   assert.ok(sheet.length >= 40);
   for (const row of sheet) {
-    const r = X.player(await create({ wasmBinary })).think(R.newGame('american', { board: row.b, turn: row.t }), { depth: 11, seconds: 1e9, plain: true });
+    const r = X.player(await create()).think(R.newGame('american', { board: row.b, turn: row.t }), { depth: 11, seconds: 1e9, plain: true });
     assert.deepEqual([r.move.path, r.score, r.nodes], [row.p, row.s, row.n]);
   }
 });
