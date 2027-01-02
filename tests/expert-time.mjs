@@ -19,7 +19,7 @@ for (const engine of process.argv[2] ? [process.argv[2]] : ['webkit', 'chromium'
   p.setDefaultTimeout(120000); await p.goto(`http://localhost:${server.address().port}/`, { timeout: 120000 }); await p.waitForFunction(() => window.CkExpert); await p.waitForTimeout(3000);
   const t = await p.evaluate(async rows => {
     const loop = await new Promise(ok => { const w = new Worker(URL.createObjectURL(new Blob(['const t=performance.now();let x=1;for(let i=0;i<3e8;i++)x=(Math.imul(x,31)+i)|0;postMessage([performance.now()-t,x])']))); w.onmessage = e => ok(Math.round(e.data[0])); });
-    const x = CkExpert.create(() => new Worker('js/expert-worker.js?v=1')), t0 = performance.now(); await x.load(); const out = { loop, load: Math.round(performance.now() - t0) };
+    const x = CkExpert.create(() => new Worker('js/expert-worker.js?v=2')), t0 = performance.now(); await x.load(); const out = { loop, load: Math.round(performance.now() - t0) };
     for (const [what, ply, n] of [['middle', 40, 30], ['opening', 2, 12]]) {
       const ms = [], nodes = [];
       for (const r of rows) { const st = CkRules.newGame('american', { board: r.b, turn: r.t }); st.ply = ply; if (CkRules.legal(st).length < 2 || ms.length >= n) continue; const t = performance.now(), a = await x.run(st); ms.push(performance.now() - t); nodes.push(a.nodes); }

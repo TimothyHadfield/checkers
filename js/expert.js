@@ -116,8 +116,8 @@
   }
 
   /* ------------------------------------------------------------------ the page's side: a worker that is made when needed */
-  const WORKER = 'js/expert-worker.js?v=1', MOVE_MS = 20000;
-  function create(start) {
+  const WORKER = 'js/expert-worker.js?v=2', MOVE_MS = 20000, LOAD_MS = 30000;   // 111 KB in 30 s: a slow phone connection still makes it
+  function create(start, loadMs) {
     let w = null, loading = null, seq = 0;
     const waiting = new Map();
     function fail(err) {                            // everything waiting fails; the next load() starts afresh
@@ -145,7 +145,7 @@
         };
         w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); fail(new Error('expert: ' + (e && e.message || 'worker'))); };
       } catch (e) { w = null; return Promise.reject(e); }
-      loading = ask({ load: true });
+      loading = ask({ load: true }, loadMs || LOAD_MS);
       return loading;
     }
     const run = (state, opts) => load().then(() => ask({ state, opts }, MOVE_MS)).then(r => {

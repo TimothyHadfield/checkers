@@ -17,21 +17,35 @@ const MUTANTS = [
   ['CBJD main-diagonal rule missing', 'js/rules.js', "offer('main', 10, false)", "offer('main', 0, false)"],
   ['capture notation wrong', 'js/rules.js', "(v.notation === 'alg' ? ':' : 'x')", "(v.notation === 'alg' ? 'x' : 'x')"],
   ['engine evaluation blind', 'js/engine.js', 'function evaluate(side) {', 'function evaluate(side) { return 0;'],
+  // the Expert: js/expert.js, with its own tests only
+  ['Expert: no man move near the king-move limit', 'js/expert.js', 'r.score > EDGE && quiet', 'false && quiet'],
+  ['Expert: behind, it lets the count start again', 'js/expert.js', 'r.score < -EDGE && !quiet', 'false'],
+  ['Expert: a sure win is given up for the count', 'js/expert.js', '&& !sure', ''],
+  ['Expert: ahead, it takes a draw', 'js/expert.js', 'r.score > EDGE && isDraw(mine.next)', 'false'],
+  ['Expert: behind, it misses a draw', 'js/expert.js', 'if (r.score < -EDGE) {', 'if (false) {'],
+  ['Expert: always the same opening', 'js/expert.js', 'good[Math.floor(rnd() * good.length)]', 'good[0]'],
+  ['Expert: any opening move will do', 'js/expert.js', 'y.v >= v[0].v - VARY', 'true'],
+  ['Expert: after an undo it keeps its old memory', 'js/expert.js', 'if (!goesOn(st)) remember(st);', ''],
+  ['Expert: an illegal answer is played', 'js/expert.js', 'if (!move) {', 'if (false) {'],
+  ['Expert: after a failed load it never tries again', 'js/expert.js', 'w = null; loading = null; waiting.clear();', 'w = null; waiting.clear();'],
+  ['Expert: a stalled download waits for ever', 'js/expert.js', 'loadMs || LOAD_MS', '0'],
   ['online seats ignore the swap', 'js/online-game.js', 'const sideOf = (state, seat) => (seat ^ (state.swap ? 1 : 0));', 'const sideOf = (state, seat) => seat;'],
 ];
 
 let bad = 0;
 const only = process.argv[2]; // optional: run only mutations whose name contains this text
-for (const [name, file, from, to] of MUTANTS.filter(m => !only || m[0].includes(only))) {
+for (const [name, file, from, to] of [['nothing broken', 'js/expert.js', '', '']].concat(MUTANTS.filter(m => !only || m[0].includes(only)))) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-mut-'));
+  fs.copyFileSync(path.join(ROOT, 'NOTICE'), path.join(dir, 'NOTICE'));
   for (const sub of ['js', 'tests']) fs.cpSync(path.join(ROOT, sub), path.join(dir, sub), { recursive: true });
   const f = path.join(dir, file);
-  const src = fs.readFileSync(f, 'utf8');
+  const src = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
   if (!src.includes(from)) { console.log('SKIP (pattern not found): ' + name); bad++; continue; }
   fs.writeFileSync(f, src.replace(from, to));
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', 'tests/*.test.*'], { cwd: dir, encoding: 'utf8', timeout: 900000 });
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', file === 'js/expert.js' ? 'tests/expert.test.js' : 'tests/*.test.*'], { cwd: dir, encoding: 'utf8', timeout: 900000 });
   const out = (r.stdout || '') + (r.stderr || '');
   const failed = [...new Set(out.split('\n').filter(l => /^\s*✖/.test(l) && !/failing tests/.test(l)).map(l => l.replace(/^\s*✖\s*/, '').replace(/\s*\(\d.*$/, '')))];
+  if (!from) { if (r.status) { console.log('the tests fail with nothing broken: ' + failed.join(' | ')); process.exit(1); } fs.rmSync(dir, { recursive: true, force: true }); continue; }
   if (!failed.length) bad++;
   console.log((failed.length ? 'CAUGHT ' : 'MISSED ') + name + (failed.length ? ' -> ' + failed.join(' | ') : ''));
   fs.rmSync(dir, { recursive: true, force: true });

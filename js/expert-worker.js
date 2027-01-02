@@ -1,6 +1,6 @@
 /* Runs the Expert's program (js/marcher/, see NOTICE) away from the page. {id, load} once, then {id, state, opts} -> {id, r}.
    The file names below are also how sw.js finds them for offline play. Their ?v= = first letters of the checksum. */
-importScripts('rules.js?v=2', 'expert.js?v=1', 'marcher/marcher.js?v=1833036c');
+importScripts('rules.js?v=2', 'expert.js?v=2', 'marcher/marcher.js?v=1833036c');
 let brain = null;
 async function load() {
   const program = new URL('marcher/marcher.wasm?v=21b44a3b', self.location.href).href;

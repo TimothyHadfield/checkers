@@ -984,7 +984,7 @@
     if (k === 'showresult') { ui.endView = null; renderPlay(); return; }
     if (k === 'tryagain') { ui.stuck = null; afterChange(); return; }
     if (k === 'otherlevel') { // not your loss
-      if (P && P.isChallenge()) { P.confirmQuit('g').then(yes => { if (yes) gameAction('new'); }); return; }
+      if (P) P.cancel('g');
       if (store.game) store.game.counted = true;
       gameAction('new'); return;
     }

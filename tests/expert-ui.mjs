@@ -41,28 +41,30 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   p.on('pageerror', e => errs.push(e.message)); p.setDefaultTimeout(20000);
   const shot = async n => { if (shots) await p.screenshot({ path: join(shots, `ck-${n}-${name}.png`) }); };
   const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1);
-  const setup = async variant => { await p.goto(URL_); const no = p.getByText('No thanks', { exact: true }); if (await no.isVisible().catch(() => false)) await no.click(); await p.click(`[data-st-card=${variant}]`); await p.waitForSelector('[data-start]'); await p.waitForTimeout(300); if (await no.isVisible().catch(() => false)) await no.click(); };
+  const setup = async variant => { await p.goto('about:blank'); await p.goto(URL_); const no = p.getByText('No thanks', { exact: true }); if (await no.isVisible().catch(() => false)) await no.click(); await p.click(`[data-st-card=${variant}]`); await p.waitForSelector('[data-start]'); await p.waitForTimeout(300); if (await no.isVisible().catch(() => false)) await no.click(); };
+  // a computer that is still thinking must not save its game again after the wipe
+  const wipe = () => p.evaluate(() => { localStorage.clear(); Storage.prototype.setItem = () => {}; });
   await c.addInitScript(spy);
   await setup('american'); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(2500);
   ok(`${name}: the program does not run before the level is picked`, await expertMade(p) === 0);
   await p.click('[data-set=level] [data-v="4"]'); await p.click('[data-start]');
   ok(`${name}: Hard plays as before, without it`, await play(p, 2, 30000) && await expertMade(p) === 0);
   // another rule set keeps its Expert
-  await p.evaluate(() => localStorage.clear()); await setup('russian'); await p.click('[data-set=level] [data-v="5"]'); await p.click('[data-start]');
+  await wipe(); await setup('russian'); await p.click('[data-set=level] [data-v="5"]'); await p.click('[data-start]');
   ok(`${name}: Russian checkers keeps its own Expert`, await play(p, 2, 40000) && await expertMade(p) === 0);
   // the game
-  await p.evaluate(() => localStorage.clear()); await setup('american'); await p.click('[data-set=level] [data-v="5"]'); await p.waitForTimeout(500);
+  await wipe(); await setup('american'); await p.click('[data-set=level] [data-v="5"]'); await p.waitForTimeout(500);
   ok(`${name}: it loads once the level is picked`, await expertMade(p) === 1); await shot('setup');
   await p.click('[data-start]');
   ok(`${name}: ten half-moves against the Expert by taps`, await play(p, 10, 90000)); await shot('game');
   const who = await p.evaluate(() => window.__asked.filter(x => !x.load && x.u.includes('expert')).length);
   ok(`${name}: every computer move came from it`, who >= Math.floor(await ply(p) / 2) && await p.evaluate(() => /Expert computer/.test(document.querySelector('#game').textContent)), { asked: who });
   // the answer sheet: a new engine for each position, as it was made
-  const wrong = await p.evaluate(async rows => { let n = 0; for (const r of rows) { let w; const y = CkExpert.create(() => w = new Worker('js/expert-worker.js?v=1')); const a = await y.run(CkRules.newGame('american', { board: r.b, turn: r.t }), { depth: 11, seconds: 1e9, plain: true }); w.terminate(); if (!CkRules.samePath(a.move.path, r.p) || a.score !== r.s || a.nodes !== r.n) n++; } return n; }, sheet);
+  const wrong = await p.evaluate(async rows => { let n = 0; for (const r of rows) { let w; const y = CkExpert.create(() => w = new Worker('js/expert-worker.js?v=2')); const a = await y.run(CkRules.newGame('american', { board: r.b, turn: r.t }), { depth: 11, seconds: 1e9, plain: true }); w.terminate(); if (!CkRules.samePath(a.move.path, r.p) || a.score !== r.s || a.nodes !== r.n) n++; } return n; }, sheet);
   ok(`${name}: same move, score and count as the measured player on ${sheet.length} positions`, wrong === 0, { wrong });
   // time: whole moves as the page asks for them, in the middle of games and in openings (where it looks twice)
   const time = (from, n) => p.evaluate(async ([rows, from, n]) => {
-    let w; const x = CkExpert.create(() => w = new Worker('js/expert-worker.js?v=1')), t0 = performance.now(); await x.load(); const load = Math.round(performance.now() - t0), ms = [], nodes = [];
+    let w; const x = CkExpert.create(() => w = new Worker('js/expert-worker.js?v=2')), t0 = performance.now(); await x.load(); const load = Math.round(performance.now() - t0), ms = [], nodes = [];
     for (const r of rows.slice(0, n)) { const st = CkRules.newGame('american', { board: r.b, turn: r.t }); st.ply = from; if (CkRules.legal(st).length < 2) continue; const t = performance.now(), a = await x.run(st); ms.push(performance.now() - t); nodes.push(a.nodes); }
     w.terminate(); const mean = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length);
     return { load, mean: mean(ms), worst: Math.round(Math.max(...ms)), positions: mean(nodes) };
@@ -87,10 +89,16 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   ok(`${name}: it can't load: the page says so and nobody plays for it`, /Expert could not load/.test(await p.textContent('#game')) && await ply(p) === before && await fits());
   noProgram = false; await p.click('[data-act=tryagain]');
   ok(`${name}: "Try again" goes on with the same game`, await play(p, 2, 40000) && !(await p.$('[data-act=tryagain]')));
+  // a challenge game the Expert can't go on with is not the player's loss
+  await wipe(); await setup('american'); await p.click('[data-set=level] [data-v="5"]'); await p.click('[data-set=side] [data-v=first]'); await p.evaluate(() => Profile.setChallenge(true)); await p.click('[data-start]'); await p.waitForTimeout(500);
+  const chal = await p.evaluate(() => Profile.isChallenge('g'));
   noProgram = true; await p.evaluate(async () => { for (const k of await caches.keys()) { const x = await caches.open(k); for (const r of await x.keys()) if (/marcher\.wasm/.test(r.url)) await x.delete(r); } });
   await p.reload(); await p.waitForFunction(() => window.CkApp && CkApp.cur());
   for (let i = 0; i < 100 && !(await p.$('[data-act=otherlevel]')); i++) { await tap(p); await p.waitForTimeout(150); }
-  await p.click('[data-act=otherlevel]');
+  await p.click('[data-act=otherlevel]'); await p.waitForTimeout(700);
+  const after = await p.evaluate(() => ({ losses: Profile.stats().losses, asked: !!document.querySelector('.pf-dlg'), open: !!Profile.openGame('g') }));
+  ok(`${name}: in a challenge game too: no question, no loss`, chal && !after.losses && !after.asked && !after.open, { chal, ...after });
+  if (after.asked) await p.click('.pf-dlg [data-a="1"]');
   ok(`${name}: "Other level" goes back to the levels, without a loss`, await p.isVisible('[data-set=level] [data-v="4"]') && await p.evaluate(() => !/counted as a loss/.test(document.body.textContent)));
   ok(`${name}: no page errors`, !errs.length, errs);
   await b.close();

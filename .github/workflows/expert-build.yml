@@ -35,7 +35,7 @@ jobs:
           M="$RUNNER_TEMP/emsdk/upstream/emscripten/system/lib/libc/musl/COPYRIGHT"; [ -f "$M" ] && cp "$M" "$OUT/LICENSE-musl"
       - name: Same program as the measured one
         run: |
-          (cd out && sha256sum marcher.js marcher.wasm LICENSE-* | tee SHA256SUMS)
+          (cd out && sha256sum marcher.js marcher.wasm LICENSE-marcher | tee SHA256SUMS)
           for f in marcher.js marcher.wasm; do test "$(sha256sum out/$f | cut -d' ' -f1)" = "$(jq -r ".sha256[\"$f\"]" tests/marcher-run.json)"; done
       - name: The measured player's moves on fixed positions
         run: node tests/expert-positions.mjs out out/expert-positions.json

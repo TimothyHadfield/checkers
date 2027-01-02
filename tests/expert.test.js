@@ -82,10 +82,17 @@ test('a failed load is an error and the next try starts afresh; an illegal answe
   assert.deepEqual((await x.run(st)).move, R.legal(st)[2]);
   assert.equal(made, 3);
 });
+test('a download that never ends is an error, and the next try starts afresh', async () => {
+  let made = 0, answers = false; const x = X.create(() => { made++; const w = { terminate() {}, postMessage(m) { if (answers) setTimeout(() => w.onmessage({ data: { id: m.id, r: true } })); } }; return w; }, 50);
+  await assert.rejects(x.load(), /no answer/); answers = true; await x.load(); assert.equal(made, 2);
+});
 test('the files are the measured program, with its notices', () => {
   const sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex');
   const want = JSON.parse(fs.readFileSync(path.join(__dirname, 'marcher-run.json'), 'utf8')).sha256, worker = fs.readFileSync(path.join(__dirname, '../js/expert-worker.js'), 'utf8');
   for (const f of ['marcher.js', 'marcher.wasm']) { assert.equal(sha(f), want[f]); assert.ok(worker.includes(f + '?v=' + want[f].slice(0, 8))); }
+  const sums = Object.fromEntries(fs.readFileSync(path.join(dir, 'SHA256SUMS'), 'utf8').trim().split(/\r?\n/).map(l => l.split(/\s+/).reverse()));
+  assert.deepEqual(Object.keys(sums).sort(), fs.readdirSync(dir).filter(f => f !== 'SHA256SUMS').sort(), 'the list names every file here and no other');
+  for (const f in sums) assert.equal(sha(f), sums[f], f);
   const notice = fs.readFileSync(path.join(__dirname, '../NOTICE'), 'utf8');
   assert.match(notice, /Copyright \(c\) 2023-2026 Collin Kees/); assert.match(notice, /Emscripten/);
 });

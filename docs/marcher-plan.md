@@ -20,6 +20,7 @@ Left: an audit, the merge, and a look on a real iPhone (speed there is not measu
   and an immediate draw is taken when behind and refused when ahead.
 - **Opening variety:** in the first 8 half-moves it picks among moves within 10 of the best, so games differ.
 - **If it can't load:** a bar says "Expert could not load" with "Other level" and "Try again". No other level plays under the name.
+  A download that takes over 30 s (111 KB) counts as failed. "Other level" is never a loss, in a challenge game either (`Profile.cancel`).
 - **Same player:** move, score and searched count equal the measured player's on 101 of 101 positions in WebKit and Chrome.
 
 Games of the player as shipped (`tests/expert-arena.mjs`, run 53286212446, both colours per opening):

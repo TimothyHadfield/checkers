@@ -21,7 +21,7 @@ a position editor for real games, puzzles, and online rooms through `../_online/
 - Puzzles: `node tools/make-puzzles.js 8 4` (~5 min) rewrites `js/puzzles.js`; add a 4th argument
   (`pool,italian`) to make puzzles for those rule sets only and keep every other puzzle and id.
 - Italian/Spanish boards are mirrored on screen only (`mirror` flag in rules.js; boardHTML / sqAt / animateMove / sqName).
-- Tests: `node --test "tests/*.test.*"` (80 tests, ~2 min); all of them and the page tests on GitHub: push to `expert-check`. `node tools/mutants.js` breaks the code 10 ways and
+- Tests: `node --test "tests/*.test.*"` (80 tests, ~2 min); all of them and the page tests on GitHub: push to `expert-check`. `node tools/mutants.js` breaks the code 21 ways and
   checks the tests notice each one. Rules and sources: `docs/rules-check.md`.
 - Rules text in the app is our own words; pieces and board are our own SVG.
 - Tim's global rules apply: $0, no permission prompts, explicit `git add` paths, nothing inside `.claude` folders.
