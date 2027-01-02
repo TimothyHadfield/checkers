@@ -1,5 +1,6 @@
 name: expert games
 # Games of the Expert as the page seats it (tests/expert-arena.mjs). Runs only on pushes to `expert-games`.
+# The matrix holds the last question asked; the earlier ones (run 53286212446) are in docs/marcher-plan.md.
 on:
   push:
     branches: ['expert-games']
@@ -11,21 +12,17 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: 8
       matrix:
         include:
-          - { arm: limit, args: 'limit 1600 4200', part: 0, parts: 4 }
-          - { arm: limit, args: 'limit 1600 4200', part: 1, parts: 4 }
-          - { arm: limit, args: 'limit 1600 4200', part: 2, parts: 4 }
-          - { arm: limit, args: 'limit 1600 4200', part: 3, parts: 4 }
-          - { arm: old, args: 'play 5 60 4300', part: 0, parts: 3 }
-          - { arm: old, args: 'play 5 60 4300', part: 1, parts: 3 }
-          - { arm: old, args: 'play 5 60 4300', part: 2, parts: 3 }
-          - { arm: slow, args: 'play 5 60 4400', slow: 4, part: 0, parts: 2 }
-          - { arm: slow, args: 'play 5 60 4400', slow: 4, part: 1, parts: 2 }
-          - { arm: hard, args: 'play 4 24 4500', part: 0, parts: 1 }
-          - { arm: medium, args: 'play 3 24 4600', part: 0, parts: 1 }
-          - { arm: beginner, args: 'play 1 24 4700', part: 0, parts: 1 }
+          - { arm: vary, args: 'play 5 160 4800', slow: '4', part: 0, parts: 4 }
+          - { arm: vary, args: 'play 5 160 4800', slow: '4', part: 1, parts: 4 }
+          - { arm: vary, args: 'play 5 160 4800', slow: '4', part: 2, parts: 4 }
+          - { arm: vary, args: 'play 5 160 4800', slow: '4', part: 3, parts: 4 }
+          - { arm: fixed, args: 'play 5 160 4800', slow: '4 fixed', part: 0, parts: 4 }
+          - { arm: fixed, args: 'play 5 160 4800', slow: '4 fixed', part: 1, parts: 4 }
+          - { arm: fixed, args: 'play 5 160 4800', slow: '4 fixed', part: 2, parts: 4 }
+          - { arm: fixed, args: 'play 5 160 4800', slow: '4 fixed', part: 3, parts: 4 }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -50,7 +47,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { pattern: 'part-*', path: parts, merge-multiple: true }
       - run: |
-          for a in limit old slow hard medium beginner; do echo "== $a"; node tests/expert-arena.mjs sum parts/$a-*.json || echo FAILED; done 2>&1 | tee report.txt
+          for a in vary fixed; do echo "== $a"; node tests/expert-arena.mjs sum parts/$a-*.json || echo FAILED; done 2>&1 | tee report.txt
           ! grep -q FAILED report.txt
       - uses: actions/upload-artifact@v4
         if: always()

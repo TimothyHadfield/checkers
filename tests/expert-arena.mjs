@@ -1,7 +1,7 @@
 /* Games of the Expert exactly as the page seats it (js/expert.js player(), js/marcher/). On GitHub, expert-games.yml.
-     node tests/expert-arena.mjs play <other> <pairs> <seed> <shard> <shards> <out.json> [slower]
+     node tests/expert-arena.mjs play <other> <pairs> <seed> <shard> <shards> <out.json> [slower] [fixed]
          other = a level id of js/levels.js; 5 = the Expert of js/engine.js it replaces. Openings of 4 random moves, each
-         played twice with the colours swapped. slower 4 = a quarter of the time, as on a device four times slower.
+         played twice with the colours swapped. slower 4 = a quarter of the time, as on a device four times slower. fixed = always the best opening move.
      node tests/expert-arena.mjs limit <games> <seed> <shard> <shards> <out.json>
          games against Hard; wherever 15 king moves each are left before the draw and the Expert is to move, the game is
          played on twice: by Marcher alone ("plain") and with the care for our draw rules.
@@ -37,9 +37,9 @@ const [, , cmd, ...a] = process.argv;
 if (cmd === 'play') {
   const [other, pairs, seed, shard, shards] = a.slice(0, 5).map(Number), slow = +a[6] || 1, rows = [];
   for (let k = shard; k < pairs; k += shards) for (const mine of [0, 1]) {
-    const g = await game(opening(rng(seed * 7919 + k)), mine, other, { seconds: X.SECONDS / slow, look: X.LOOK / slow, random: rng(k * 2 + mine) });
+    const g = await game(opening(rng(seed * 7919 + k)), mine, other, { seconds: X.SECONDS / slow, look: X.LOOK / slow, random: rng(k * 2 + mine), fixed: a[7] === 'fixed' });
     rows.push({ k, mine, score: g.score, end: g.end, plies: g.st.ply, tm: g.tm });
-    writeFileSync(a[5], JSON.stringify({ kind: 'play', other, pairs, slow, rows }));
+    writeFileSync(a[5], JSON.stringify({ kind: 'play', other, pairs, slow, fixed: a[7] === 'fixed', rows }));
   }
 } else if (cmd === 'limit') {
   const [games, seed, shard, shards] = a.slice(0, 4).map(Number), rows = [], o = { seconds: 0.1, look: 0.1 };
@@ -60,7 +60,7 @@ if (cmd === 'play') {
     const by = new Map(); for (const r of rows) by.set(r.k, (by.get(r.k) || 0) + r.score / 2);
     const xs = [...by.values()], m = xs.reduce((p, c) => p + c, 0) / xs.length, se = Math.sqrt(xs.reduce((p, c) => p + (c - m) ** 2, 0) / (xs.length - 1) / xs.length), pc = x => (100 * x).toFixed(1) + '%', s = f => rows.reduce((p, r) => p + f(r), 0), why = {};
     for (const r of rows) for (const k in r.tm.why) why[k] = (why[k] || 0) + r.tm.why[k];
-    console.log(`Expert (time / ${parts[0].slow}) against level ${parts[0].other}: ${rows.length} games, won ${s(r => +(r.score === 1))}, drawn ${s(r => +(r.score === 0.5))}, lost ${s(r => +(r.score === 0))} = ${pc(m)} (95% ${pc(m - 1.96 * se)} to ${pc(m + 1.96 * se)}); endings ${count(rows, r => r.end)}`);
+    console.log(`Expert (time / ${parts[0].slow}${parts[0].fixed ? ', fixed openings' : ''}) against level ${parts[0].other}: ${rows.length} games, won ${s(r => +(r.score === 1))}, drawn ${s(r => +(r.score === 0.5))}, lost ${s(r => +(r.score === 0))} = ${pc(m)} (95% ${pc(m - 1.96 * se)} to ${pc(m + 1.96 * se)}); endings ${count(rows, r => r.end)}`);
     console.log(`  a move: ${(s(r => r.tm.ms) / s(r => r.tm.n)).toFixed(0)} ms, longest ${Math.max(...rows.map(r => r.tm.worst)).toFixed(0)}, ${Math.round(s(r => r.tm.nodes) / s(r => r.tm.n))} positions; reasons ${JSON.stringify(why)}`);
   } else {
     console.log(`near the king-move limit: ${rows.length} of ${parts.reduce((p, c) => p + c.played, 0)} games; result for the Expert, plain then with care: ${count(rows, r => r.plain[0] + ' > ' + r.care[0])}`);

@@ -86,7 +86,7 @@
       };
       const caps = r.move.caps.length > 0;
       // the opening: any move as good as the best, so that one lost game can't be repeated move by move
-      if (st.ply < VARY_PLIES && !caps && !o.depth) {
+      if (st.ply < VARY_PLIES && !caps && !o.depth && !o.fixed) {
         const v = look(all), good = v.filter(y => y.v >= v[0].v - VARY);
         if (good.some(y => y.x === mine)) return out(good[Math.floor(rnd() * good.length)].x.m, 'vary');
         return out(r.move, 'best');
